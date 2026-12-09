@@ -17,7 +17,7 @@ function formatDue(dateStr) {
   return { label: `Due ${due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`, overdue: false };
 }
 
-export default function TodoSidebar({ open, onClose }) {
+export default function TodoSidebar({ open, onOpen, onClose }) {
   const [tasks, setTasks] = useState([]);
   const [filter, setFilter] = useState("all");
   const [title, setTitle] = useState("");
@@ -135,7 +135,7 @@ export default function TodoSidebar({ open, onClose }) {
       {/* Tab toggle button */}
       <button
         className="todo-toggle"
-        onClick={open ? onClose : () => {}}
+        onClick={open ? onClose : onOpen}
         aria-label="Toggle to-do list"
         style={{ display: open ? "none" : undefined }}
       >

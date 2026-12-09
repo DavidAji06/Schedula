@@ -16,7 +16,7 @@ export default function Landing() {
         <span className="ln__logo">Schedul<em>a</em></span>
         <div className="ln__nav-links">
           <a href="#features">Features</a>
-          <a href="#" className="ln__nav-signin">Sign in</a>
+          <a href="/auth" className="ln__nav-signin" onClick={(e) => { e.preventDefault(); navigate("/auth"); }}>Sign in</a>
           <button className="ln__btn-primary" onClick={goToApp}>Start without saving</button>
         </div>
       </nav>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/monthlyCalendarGrid.css";
+import "../styles/components/mobile.css";
 import EventModal from "./EventModal";
 import TodoSidebar from "./Todosidebar";
 import { useNavigate } from "react-router-dom";
@@ -44,6 +45,7 @@ export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onTogg
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [todoOpen, setTodoOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const cells = useMemo(() => buildMonthGrid(monthCursor), [monthCursor]);
   const eventToEdit = editingId ? events.find((e) => e.id === editingId) : null;
@@ -67,6 +69,7 @@ export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onTogg
 
   function confirmLogout() {
     setLogoutConfirmOpen(false);
+    setMenuOpen(false);
     onLogout();
     navigate("/");
   }
@@ -137,7 +140,8 @@ export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onTogg
   function eventsOnDay(dayDate) {
     return events
       .map((ev) => ({ ...ev, startD: new Date(ev.start) }))
-      .filter((ev) => isSameDay(ev.startD, dayDate));
+      .filter((ev) => isSameDay(ev.startD, dayDate))
+      .sort((a, b) => a.startD - b.startD);
   }
 
   const monthLabel = monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -190,6 +194,38 @@ export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onTogg
         </div>
       )}
 
+      {/* ── Mobile hamburger menu ── */}
+      {menuOpen && (
+        <>
+          <div className="ham-overlay" onClick={() => setMenuOpen(false)} />
+          <div className="ham-sheet" role="dialog" aria-modal="true">
+            <div className="ham-handle" />
+            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); navigate("/"); }}>
+              ← Home
+            </button>
+            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); onToggleView(); }}>
+              📆 Switch to week view
+            </button>
+            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); setTodoOpen(true); }}>
+              ✓ Tasks
+            </button>
+            <button className="ham-item ham-item--danger" type="button" onClick={() => { setMenuOpen(false); setLogoutConfirmOpen(true); }}>
+              ⏻ Sign out
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ── Floating Add button (mobile only) ── */}
+      <button
+        className="fab-add"
+        type="button"
+        aria-label="Add event"
+        onClick={() => openAddForDate(new Date())}
+      >
+        +
+      </button>
+
       <header className="month__topbar">
         <div>
           {username && <p className="month__welcome">Welcome, {username}</p>}
@@ -216,6 +252,9 @@ export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onTogg
           </button>
           <button className="month__iconBtn" type="button" onClick={() => setLogoutConfirmOpen(true)} title="Sign out">
             ⏻
+          </button>
+          <button className="ham-trigger" type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+            ☰
           </button>
         </div>
       </header>
@@ -274,7 +313,7 @@ export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onTogg
       </section>
 
       {createPortal(
-        <TodoSidebar open={todoOpen} onClose={() => setTodoOpen(false)} />,
+        <TodoSidebar open={todoOpen} onOpen={() => setTodoOpen(true)} onClose={() => setTodoOpen(false)} />,
         document.body
       )}
     </div>

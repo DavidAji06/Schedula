@@ -39,30 +39,42 @@ export async function loginUser(email, password) {
 }
 
 // Events
+// The backend uses snake_case (recurring_id, repeat_until); the UI uses camelCase.
+function eventFromApi({ recurring_id, repeat_until, ...rest }) {
+  return { ...rest, recurringId: recurring_id ?? null, repeatUntil: repeat_until ?? "" };
+}
+
+function eventToApi({ recurringId, repeatUntil, ...rest }) {
+  const out = { ...rest };
+  if (recurringId !== undefined) out.recurring_id = recurringId;
+  if (repeatUntil !== undefined) out.repeat_until = repeatUntil;
+  return out;
+}
+
 export async function fetchEvents() {
   const res = await fetch(`${BASE_URL}/events/`, { headers: authHeaders() });
   if (!res.ok) throw new Error("Failed to fetch events");
-  return res.json();
+  return (await res.json()).map(eventFromApi);
 }
 
 export async function createEvent(event) {
   const res = await fetch(`${BASE_URL}/events/`, {
     method: "POST",
     headers: authHeaders(),
-    body: JSON.stringify(event),
+    body: JSON.stringify(eventToApi(event)),
   });
   if (!res.ok) throw new Error("Failed to create event");
-  return res.json();
+  return eventFromApi(await res.json());
 }
 
 export async function updateEvent(id, event) {
   const res = await fetch(`${BASE_URL}/events/${id}`, {
     method: "PUT",
     headers: authHeaders(),
-    body: JSON.stringify(event),
+    body: JSON.stringify(eventToApi(event)),
   });
   if (!res.ok) throw new Error("Failed to update event");
-  return res.json();
+  return eventFromApi(await res.json());
 }
 
 export async function deleteEvent(id) {

@@ -142,8 +142,9 @@ export default function EventModal({
       if (form.repeat === "none") {
         return [{ ...base, start: anchorStart.toISOString(), end: new Date(anchorStart.getTime() + durationMs).toISOString(), recurringId: null }];
       }
+      // "YYYY-MM-DD" parses as UTC midnight; use local end-of-day so the last day is included
       const until = form.repeatUntil
-        ? new Date(form.repeatUntil)
+        ? new Date(`${form.repeatUntil}T23:59:59`)
         : (() => { const d = new Date(anchorStart); d.setMonth(d.getMonth() + 3); return d; })();
 
       const events = [];
@@ -329,7 +330,7 @@ export default function EventModal({
           {form.repeat !== "none" && (
             <div className="recur__badge">
               🔁 Repeats {form.repeat}{form.repeatUntil
-                ? ` until ${new Date(form.repeatUntil).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
+                ? ` until ${new Date(`${form.repeatUntil}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
                 : " (3 months)"}
             </div>
           )}

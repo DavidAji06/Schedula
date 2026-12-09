@@ -52,11 +52,11 @@ function formatTime(d) {
 
 export default function MobileDayView({
   events,
-  setEvents,
   selectedDay,
   onSelectDay,
   onOpenAdd,
   onOpenEdit,
+  onToggleCountdown,
 }) {
   const [now, setNow] = useState(() => new Date());
   const scrollRef = useRef(null);
@@ -130,13 +130,6 @@ export default function MobileDayView({
 
   const isToday = isSameDay(selectedDay, now);
   const nowMins = minutesFromMidnight(now);
-
-  function toggleCountdown(e, evId) {
-    e.stopPropagation();
-    setEvents((prev) =>
-      prev.map((ev) => (ev.id === evId ? { ...ev, countdown: !ev.countdown } : ev))
-    );
-  }
 
   return (
     <div className="mdv">
@@ -229,7 +222,7 @@ export default function MobileDayView({
                   )}
                   <button
                     className={`event__bell${ev.countdown ? " event__bell--on" : ""}`}
-                    onClick={(e) => toggleCountdown(e, ev.id)}
+                    onClick={(e) => onToggleCountdown(e, ev.id)}
                   >🔔</button>
                 </div>
               );
