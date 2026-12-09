@@ -1,25 +1,40 @@
 import { useState, useEffect } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import Auth from "./pages/Auth.jsx";
 import Landing from "./pages/Landing.jsx";
 import WeeklyCalendarGrid from "./components/WeeklyCalendarGrid.jsx";
 import MonthlyCalendarGrid from "./components/MonthlyCalendarGrid.jsx";
-import { fetchEvents } from "./services/api.js";
+import { fetchEvents, fetchCurrentUser, isGuest, AUTH_EXPIRED_EVENT } from "./services/api.js";
 
 export default function AppRouter() {
+  const navigate = useNavigate();
   const [username, setUsername] = useState(
     () => localStorage.getItem("username") || ""
   );
   const [events, setEvents] = useState([]);
   const [view, setView] = useState("week");
-  const [theme, setTheme] = useState("dark");
 
+  // Initial load: events (from the API, or this browser for guests) and the real username
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      fetchEvents().then(setEvents).catch(() => {});
+    fetchEvents().then(setEvents).catch(() => {});
+    if (!isGuest()) {
+      fetchCurrentUser()
+        .then((u) => { setUsername(u.username); localStorage.setItem("username", u.username); })
+        .catch(() => {});
     }
   }, []);
+
+  // Token rejected by the server (expired/invalid): sign out and send the user to sign in
+  useEffect(() => {
+    function onExpired() {
+      localStorage.removeItem("username");
+      setUsername("");
+      fetchEvents().then(setEvents).catch(() => setEvents([])); // now guest data
+      navigate("/auth", { replace: true });
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [navigate]);
 
   function handleLogin(name) {
     setUsername(name);
@@ -31,15 +46,7 @@ export default function AppRouter() {
     localStorage.removeItem("token");
     localStorage.removeItem("username");
     setUsername("");
-    setEvents([]);
-  }
-
-  function toggleTheme() {
-    setTheme((t) => {
-      const next = t === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      return next;
-    });
+    fetchEvents().then(setEvents).catch(() => setEvents([])); // now guest data
   }
 
   function toggleView() {
@@ -47,8 +54,6 @@ export default function AppRouter() {
   }
 
   const calendarProps = {
-    theme,
-    onToggleTheme: toggleTheme,
     view,
     onToggleView: toggleView,
     events,

@@ -74,7 +74,7 @@ function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-export default function WeeklyCalendarGrid({ theme, onToggleTheme, view, onToggleView, events, setEvents, username, onLogout }) {
+export default function WeeklyCalendarGrid({ view, onToggleView, events, setEvents, username, onLogout }) {
   const [weekStart, setWeekStart] = useState(() => {
     const today = new Date();
     const day = today.getDay();
@@ -222,22 +222,6 @@ export default function WeeklyCalendarGrid({ theme, onToggleTheme, view, onToggl
     closeModal();
   }
 
-  // Returns a Set of event IDs that conflict with at least one other event on the same day
-  function getConflictIds(dayEvents) {
-    const ids = new Set();
-    for (let i = 0; i < dayEvents.length; i++) {
-      for (let j = i + 1; j < dayEvents.length; j++) {
-        const a = dayEvents[i], b = dayEvents[j];
-        // Overlap when a starts before b ends AND b starts before a ends
-        if (a.startD < b.endD && b.startD < a.endD) {
-          ids.add(a.id);
-          ids.add(b.id);
-        }
-      }
-    }
-    return ids;
-  }
-
   async function toggleCountdown(e, evId) {
     e.stopPropagation();
     const ev = events.find((x) => x.id === evId);
@@ -259,13 +243,6 @@ export default function WeeklyCalendarGrid({ theme, onToggleTheme, view, onToggl
     if (diffHours < 24) return `in ${diffHours}h`;
     const diffDays = Math.floor(diffHours / 24);
     return `in ${diffDays}d`;
-  }
-
-  function eventsForDay(dayDate) {
-    return events
-      .map((ev) => ({ ...ev, startD: new Date(ev.start), endD: new Date(ev.end) }))
-      .filter((ev) => isSameDay(ev.startD, dayDate))
-      .sort((a, b) => a.startD - b.startD);
   }
 
   function formatTime(d) {

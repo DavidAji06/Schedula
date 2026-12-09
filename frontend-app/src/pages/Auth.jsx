@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import "../styles/pages/auth.css";
-import { registerUser, loginUser } from "../services/api";
+import { registerUser, loginUser, fetchCurrentUser } from "../services/api";
 
 export default function Auth({ onLogin }) {
   const navigate = useNavigate();
@@ -51,7 +51,12 @@ export default function Auth({ onLogin }) {
         }
         const data = await loginUser(form.email, form.password);
         localStorage.setItem("token", data.access_token);
-        const name = form.username.trim() || form.email.split("@")[0];
+        let name = form.username.trim();
+        try {
+          name = (await fetchCurrentUser()).username;
+        } catch {
+          name = name || form.email.split("@")[0];
+        }
         onLogin(name);
         navigate("/app");
       } catch (err) {

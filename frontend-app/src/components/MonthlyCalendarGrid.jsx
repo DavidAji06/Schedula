@@ -37,7 +37,7 @@ function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-export default function MonthlyCalendarGrid({ theme, onToggleTheme, view, onToggleView, events, setEvents, username, onLogout }) {
+export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, username, onLogout }) {
   const navigate = useNavigate();
   const [monthCursor, setMonthCursor] = useState(() => new Date());
   const [modalOpen, setModalOpen] = useState(false);

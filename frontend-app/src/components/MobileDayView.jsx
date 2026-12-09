@@ -71,8 +71,9 @@ export default function MobileDayView({
   // Scroll to current time when the day changes
   useEffect(() => {
     if (!scrollRef.current) return;
-    const mins = isSameDay(selectedDay, now)
-      ? now.getHours() * 60 + now.getMinutes()
+    const current = new Date();
+    const mins = isSameDay(selectedDay, current)
+      ? current.getHours() * 60 + current.getMinutes()
       : 9 * 60;
     const scrollTo = Math.max(0, mins * PX_PER_MIN - 120);
     scrollRef.current.scrollTop = scrollTo;

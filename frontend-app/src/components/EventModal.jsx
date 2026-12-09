@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import "../styles/components/eventModal.css";
-import { parseEventWithAI } from "../services/api";
+import { parseEventWithAI, isGuest } from "../services/api";
 
 function toLocalInputValue(d) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -96,8 +96,8 @@ export default function EventModal({
       });
       setAiSuccess(true);
       setTimeout(() => setAiSuccess(false), 2500);
-    } catch {
-      setAiError("Couldn't parse that — try rephrasing.");
+    } catch (err) {
+      setAiError(isGuest() ? err.message : "Couldn't parse that — try rephrasing.");
     } finally {
       setAiLoading(false);
     }
