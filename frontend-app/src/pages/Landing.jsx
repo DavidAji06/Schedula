@@ -103,8 +103,8 @@ export default function Landing() {
       <footer className="ln__footer">
         <span className="ln__logo">Schedul<em>a</em></span>
         <div className="ln__footer-links">
-          <a href="#https://www.linkedin.com/in/david-ajidagba/">Linkedin</a>
-          <a href="#https://github.com/DavidAji06">GitHub</a>
+          <a href="https://www.linkedin.com/in/david-ajidagba/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          <a href="https://github.com/DavidAji06" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
         <span className="ln__footer-copy">© 2026 Schedula</span>
       </footer>

@@ -7,6 +7,9 @@ function toLocalInputValue(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const CATEGORIES = ["lecture", "assignment", "society", "personal"];
+const REPEATS = ["none", "daily", "weekly", "monthly"];
+
 const EXAMPLES = [
   "Gym every Tuesday and Thursday at 6pm for 1 hour",
   "COMP16412 lecture Monday 10am–12pm weekly",
@@ -33,7 +36,9 @@ export default function EventModal({
     repeatUntil: "",
   });
   const [error, setError] = useState("");
-  const [editScope, setEditScope] = useState(null);
+  // null = normal form; "edit" / "delete" = asking whether to apply to this event or the whole series
+  const [scopePrompt, setScopePrompt] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   // AI parse state
   const [aiText, setAiText] = useState("");
@@ -45,7 +50,8 @@ export default function EventModal({
   useEffect(() => {
     if (!open) return;
     setError("");
-    setEditScope(null);
+    setScopePrompt(null);
+    setBusy(false);
     setAiText("");
     setAiError("");
     setAiSuccess(false);
@@ -84,16 +90,18 @@ export default function EventModal({
 
     try {
       const parsed = await parseEventWithAI(aiText.trim());
+      const start = parsed.start ? new Date(parsed.start) : null;
+      const end = parsed.end ? new Date(parsed.end) : null;
 
-      setForm({
+      setForm((f) => ({
         title: parsed.title ?? "",
-        category: parsed.category ?? "personal",
-        start: parsed.start ? toLocalInputValue(new Date(parsed.start)) : form.start,
-        end: parsed.end ? toLocalInputValue(new Date(parsed.end)) : form.end,
+        category: CATEGORIES.includes(parsed.category) ? parsed.category : "personal",
+        start: start && !Number.isNaN(start.getTime()) ? toLocalInputValue(start) : f.start,
+        end: end && !Number.isNaN(end.getTime()) ? toLocalInputValue(end) : f.end,
         location: parsed.location ?? "",
-        repeat: parsed.repeat ?? "none",
-        repeatUntil: parsed.repeat_until ?? "",
-      });
+        repeat: REPEATS.includes(parsed.repeat) ? parsed.repeat : "none",
+        repeatUntil: /^\d{4}-\d{2}-\d{2}$/.test(parsed.repeat_until ?? "") ? parsed.repeat_until : "",
+      }));
       setAiSuccess(true);
       setTimeout(() => setAiSuccess(false), 2500);
     } catch (err) {
@@ -112,65 +120,69 @@ export default function EventModal({
     setForm((f) => ({ ...f, [name]: value }));
   }
 
-  function handleSubmit(e) {
-    e.preventDefault();
-    setError("");
+  const isRecurringEdit = mode === "edit" && Boolean(eventToEdit?.recurringId);
 
+  // Returns the payload, or null after showing a validation error.
+  function validatedPayload() {
     const startDate = new Date(form.start);
     const endDate = new Date(form.end);
 
-    if (!form.title.trim()) return setError("Title is required.");
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()))
-      return setError("Please enter valid start/end.");
-    if (endDate <= startDate) return setError("End time must be after start time.");
+    if (!form.title.trim()) { setError("Title is required."); return null; }
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      setError("Please enter valid start/end."); return null;
+    }
+    if (endDate <= startDate) { setError("End time must be after start time."); return null; }
+    if (form.repeat !== "none" && form.repeatUntil && new Date(`${form.repeatUntil}T23:59:59`) < startDate) {
+      setError("\"Repeat until\" must be on or after the start date."); return null;
+    }
 
-    const durationMs = endDate - startDate;
-    const recurringId =
-      mode === "edit" && eventToEdit?.recurringId
-        ? eventToEdit.recurringId
-        : crypto.randomUUID();
-
-    const base = {
+    return {
       title: form.title.trim(),
       category: form.category,
       location: form.location.trim(),
+      start: startDate.toISOString(),
+      end: endDate.toISOString(),
       repeat: form.repeat,
       repeatUntil: form.repeat !== "none" ? form.repeatUntil : "",
     };
+  }
 
-    function buildSeries(anchorStart) {
-      if (form.repeat === "none") {
-        return [{ ...base, start: anchorStart.toISOString(), end: new Date(anchorStart.getTime() + durationMs).toISOString(), recurringId: null }];
-      }
-      // "YYYY-MM-DD" parses as UTC midnight; use local end-of-day so the last day is included
-      const until = form.repeatUntil
-        ? new Date(`${form.repeatUntil}T23:59:59`)
-        : (() => { const d = new Date(anchorStart); d.setMonth(d.getMonth() + 3); return d; })();
-
-      const events = [];
-      let cursor = new Date(anchorStart);
-      while (cursor <= until) {
-        events.push({ ...base, start: cursor.toISOString(), end: new Date(cursor.getTime() + durationMs).toISOString(), recurringId });
-        const next = new Date(cursor);
-        if (form.repeat === "daily") next.setDate(next.getDate() + 1);
-        else if (form.repeat === "weekly") next.setDate(next.getDate() + 7);
-        else if (form.repeat === "monthly") next.setMonth(next.getMonth() + 1);
-        cursor = next;
-      }
-      return events;
+  async function run(action) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setScopePrompt(null);
+      setError(err.message || "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
     }
+  }
 
-    const isRecurringEdit = mode === "edit" && eventToEdit?.recurringId;
-    if (isRecurringEdit && editScope === null) { setEditScope("ask"); return; }
+  function save(scope) {
+    const payload = validatedPayload();
+    if (!payload) { setScopePrompt(null); return; }
+    run(() => onSave(payload, scope));
+  }
 
-    onSave({
-      ...base,
-      start: startDate.toISOString(),
-      end: endDate.toISOString(),
-      recurringId: form.repeat !== "none" ? recurringId : null,
-      _series: form.repeat !== "none" && mode === "add" ? buildSeries(startDate) : null,
-      _editScope: editScope,
-    });
+  function handleSubmit(e) {
+    e.preventDefault();
+    setError("");
+    if (!validatedPayload()) return;
+    if (isRecurringEdit) { setScopePrompt("edit"); return; }
+    save(null);
+  }
+
+  function handleDeleteClick() {
+    if (isRecurringEdit) { setScopePrompt("delete"); return; }
+    if (!window.confirm("Delete this event?")) return;
+    run(() => onDelete("this"));
+  }
+
+  function chooseScope(scope) {
+    if (scopePrompt === "delete") run(() => onDelete(scope));
+    else save(scope);
   }
 
   useEffect(() => {
@@ -182,29 +194,35 @@ export default function EventModal({
 
   if (!open) return null;
 
-  if (editScope === "ask") {
+  if (scopePrompt) {
+    const deleting = scopePrompt === "delete";
     return (
       <div className="modal" role="dialog" aria-modal="true" onMouseDown={onClose}>
         <div className="modal__panel" onMouseDown={(e) => e.stopPropagation()}>
           <div className="modal__header">
-            <h2 className="modal__title">Edit recurring event</h2>
+            <h2 className="modal__title">{deleting ? "Delete recurring event" : "Edit recurring event"}</h2>
             <button className="modal__close" type="button" onClick={onClose}>✕</button>
           </div>
           <div className="form">
-            <p className="recur__scope-desc">This event repeats. What do you want to edit?</p>
+            <p className="recur__scope-desc">
+              This event repeats. What do you want to {deleting ? "delete" : "edit"}?
+            </p>
             <div className="recur__scope-btns">
-              <button className="btn recur__scope-btn" type="button"
-                onClick={() => { setEditScope("this"); setTimeout(() => document.getElementById("recur-submit")?.click(), 0); }}>
+              <button className="btn recur__scope-btn" type="button" disabled={busy} onClick={() => chooseScope("this")}>
                 <span className="recur__scope-icon">📅</span>
                 <span>This event only</span>
               </button>
-              <button className="btn recur__scope-btn" type="button"
-                onClick={() => { setEditScope("all"); setTimeout(() => document.getElementById("recur-submit")?.click(), 0); }}>
+              <button className="btn recur__scope-btn" type="button" disabled={busy} onClick={() => chooseScope("all")}>
                 <span className="recur__scope-icon">🔁</span>
                 <span>All events in series</span>
               </button>
             </div>
-            <button className="btn" type="button" onClick={() => setEditScope(null)}>← Back</button>
+            {!deleting && (
+              <p className="recur__scope-desc">
+                &ldquo;This event only&rdquo; keeps it in the series unless you set it to &ldquo;Does not repeat&rdquo;.
+              </p>
+            )}
+            <button className="btn" type="button" disabled={busy} onClick={() => setScopePrompt(null)}>← Cancel</button>
           </div>
         </div>
       </div>
@@ -339,11 +357,11 @@ export default function EventModal({
 
           <div className="form__actions">
             {mode === "edit" && (
-              <button className="btn btn--danger" type="button" onClick={onDelete}>Delete</button>
+              <button className="btn btn--danger" type="button" onClick={handleDeleteClick} disabled={busy}>Delete</button>
             )}
             <button className="btn" type="button" onClick={onClose}>Cancel</button>
-            <button id="recur-submit" className="btn btn--primary" type="submit">
-              {mode === "edit" ? "Save changes" : "Save"}
+            <button className="btn btn--primary" type="submit" disabled={busy}>
+              {busy ? "Saving…" : mode === "edit" ? "Save changes" : "Save"}
             </button>
           </div>
         </form>

@@ -5,7 +5,7 @@ import "../styles/components/mobile.css";
 import EventModal from "./EventModal";
 import TodoSidebar from "./Todosidebar";
 import { useNavigate } from "react-router-dom";
-import { createEvent, updateEvent, deleteEvent, deleteSeries } from "../services/api";
+import { saveEvent, removeEvent } from "../services/eventActions";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -74,58 +74,15 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
     navigate("/");
   }
 
-  async function handleSave(payload) {
-    const { _series, _editScope, ...base } = payload;
-
-    try {
-      if (editingId) {
-        if (_editScope === "all" && base.recurringId) {
-          const updatedEvents = await Promise.all(
-            events
-              .filter((e) => e.recurringId === base.recurringId)
-              .map((e) => updateEvent(e.id, { title: base.title, category: base.category, location: base.location }))
-          );
-          setEvents((prev) => prev.map((e) => {
-            const updated = updatedEvents.find((u) => u.id === e.id);
-            return updated ? { ...e, ...updated } : e;
-          }));
-        } else {
-          const updated = await updateEvent(editingId, base);
-          setEvents((prev) => prev.map((e) => e.id === editingId ? { ...e, ...updated } : e));
-        }
-      } else if (_series) {
-        const created = await Promise.all(_series.map((ev) => createEvent(ev)));
-        setEvents((prev) => [...prev, ...created]);
-      } else {
-        const created = await createEvent(base);
-        setEvents((prev) => [...prev, created]);
-      }
-    } catch (err) {
-      console.error("Failed to save event:", err);
-    }
+  // Throws on failure so the modal can show the error and stay open.
+  async function handleSave(payload, scope) {
+    setEvents(await saveEvent({ payload, scope, editingId, events }));
     closeModal();
   }
 
-  async function handleDelete() {
+  async function handleDelete(scope) {
     if (!editingId) return;
-    const ev = events.find((e) => e.id === editingId);
-    try {
-      if (ev?.recurringId) {
-        const all = window.confirm("Delete all events in this recurring series?\n\nOK = delete all   Cancel = delete only this one");
-        if (all) {
-          await deleteSeries(ev.recurringId);
-          setEvents((prev) => prev.filter((e) => e.recurringId !== ev.recurringId));
-        } else {
-          await deleteEvent(editingId);
-          setEvents((prev) => prev.filter((e) => e.id !== editingId));
-        }
-      } else {
-        await deleteEvent(editingId);
-        setEvents((prev) => prev.filter((e) => e.id !== editingId));
-      }
-    } catch (err) {
-      console.error("Failed to delete event:", err);
-    }
+    setEvents(await removeEvent({ editingId, scope, events }));
     closeModal();
   }
 

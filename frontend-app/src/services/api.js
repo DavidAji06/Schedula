@@ -18,15 +18,46 @@ function authHeaders() {
   };
 }
 
+// Best human-readable message from an error response. FastAPI sends `detail` as a string,
+// or as a list of {loc, msg} objects for validation errors (422); the body may not be JSON at all.
+async function errorFrom(res, fallback) {
+  let detail;
+  try {
+    detail = (await res.json()).detail;
+  } catch {
+    return fallback;
+  }
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return detail
+      .map((d) => {
+        const field = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : null;
+        const msg = (d.msg || "").replace(/^Value error, /, "");
+        return field && field !== "body" ? `${field}: ${msg}` : msg;
+      })
+      .join(" ");
+  }
+  return fallback;
+}
+
+// fetch() that turns network failures into a readable error.
+async function request(path, options, fallback) {
+  try {
+    return await fetch(`${BASE_URL}${path}`, options);
+  } catch {
+    throw new Error(`Can't reach the server. ${fallback}.`);
+  }
+}
+
 // fetch() for authenticated endpoints: on 401 the token is cleared and the app is told to re-auth.
 async function authFetch(path, options = {}, errorMessage = "Request failed") {
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers: authHeaders() });
+  const res = await request(path, { ...options, headers: authHeaders() }, errorMessage);
   if (res.status === 401) {
     localStorage.removeItem("token");
     window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     throw new Error("Your session has expired. Please sign in again.");
   }
-  if (!res.ok) throw new Error(errorMessage);
+  if (!res.ok) throw new Error(await errorFrom(res, errorMessage));
   return res.status === 204 ? null : res.json();
 }
 
@@ -76,28 +107,22 @@ const TASK_DEFAULTS = { priority: "medium", due: null, done: false };
 
 // Auth
 export async function registerUser(username, email, password) {
-  const res = await fetch(`${BASE_URL}/auth/register`, {
+  const res = await request("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, email, password }),
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || "Registration failed");
-  }
+  }, "Registration failed");
+  if (!res.ok) throw new Error(await errorFrom(res, "Registration failed"));
   return res.json();
 }
 
 export async function loginUser(email, password) {
-  const res = await fetch(`${BASE_URL}/auth/login`, {
+  const res = await request("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "", email, password }),
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || "Login failed");
-  }
+    body: JSON.stringify({ email, password }),
+  }, "Login failed");
+  if (!res.ok) throw new Error(await errorFrom(res, "Login failed"));
   return res.json(); // { access_token, token_type }
 }
 
@@ -169,5 +194,15 @@ export async function deleteTask(id) {
 // AI (needs an account: the server's Gemini key isn't exposed to anonymous users)
 export async function parseEventWithAI(text) {
   if (isGuest()) throw new Error("Sign in to use AI event parsing.");
-  return authFetch("/ai/parse-event", { method: "POST", body: JSON.stringify({ text }) }, "Failed to parse event");
+  // Send the user's own date/time so "tomorrow" or "Friday" resolve in their timezone, not the server's.
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
+  return authFetch(
+    "/ai/parse-event",
+    { method: "POST", body: JSON.stringify({ text, today, weekday, time }) },
+    "Failed to parse event",
+  );
 }

@@ -4,9 +4,16 @@ import { createTask, updateTask, deleteTask as deleteTaskAPI, fetchTasks } from 
 
 const PRIORITIES = ["high", "medium", "low"];
 
+// "YYYY-MM-DD" on its own is parsed as UTC midnight, which is the previous day west of UTC.
+// Read it as a local date instead.
+function parseLocalDate(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
+}
+
 function formatDue(dateStr) {
   if (!dateStr) return null;
-  const due = new Date(dateStr);
+  const due = parseLocalDate(dateStr);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   due.setHours(0, 0, 0, 0);
@@ -24,12 +31,13 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
   const [priority, setPriority] = useState("medium");
   const [dueDate, setDueDate] = useState("");
   const [priorityOpen, setPriorityOpen] = useState(false);
+  const [error, setError] = useState("");
   const inputRef = useRef(null);
   const priorityRef = useRef(null);
 
   // Load tasks from API on mount
   useEffect(() => {
-    fetchTasks().then(setTasks).catch(console.error);
+    fetchTasks().then(setTasks).catch((err) => setError(err.message || "Couldn't load your tasks."));
   }, []);
 
   useEffect(() => {
@@ -59,6 +67,7 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
   async function addTask() {
     const trimmed = title.trim();
     if (!trimmed) return;
+    setError("");
     try {
       const created = await createTask({
         title: trimmed,
@@ -71,37 +80,43 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
       setDueDate("");
       setPriority("medium");
     } catch (err) {
-      console.error("Failed to create task:", err);
+      setError(err.message || "Couldn't add the task.");
     }
   }
 
   async function toggleDone(id) {
     const task = tasks.find((t) => t.id === id);
     if (!task) return;
+    setError("");
     try {
       const updated = await updateTask(id, { done: !task.done });
       setTasks((prev) => prev.map((t) => t.id === id ? { ...t, ...updated } : t));
     } catch (err) {
-      console.error("Failed to update task:", err);
+      setError(err.message || "Couldn't update the task.");
     }
   }
 
   async function deleteTask(id) {
+    setError("");
     try {
       await deleteTaskAPI(id);
       setTasks((prev) => prev.filter((t) => t.id !== id));
     } catch (err) {
-      console.error("Failed to delete task:", err);
+      setError(err.message || "Couldn't delete the task.");
     }
   }
 
   async function clearCompleted() {
     const completed = tasks.filter((t) => t.done);
+    setError("");
     try {
-      await Promise.all(completed.map((t) => deleteTaskAPI(t.id)));
-      setTasks((prev) => prev.filter((t) => !t.done));
+      const results = await Promise.allSettled(completed.map((t) => deleteTaskAPI(t.id)));
+      const deleted = new Set(completed.filter((_, i) => results[i].status === "fulfilled").map((t) => t.id));
+      setTasks((prev) => prev.filter((t) => !deleted.has(t.id)));
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
     } catch (err) {
-      console.error("Failed to clear completed tasks:", err);
+      setError(err.message || "Couldn't clear completed tasks.");
     }
   }
 
@@ -121,7 +136,7 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
     if (a.done !== b.done) return a.done ? 1 : -1;
     const pd = priorityOrder[a.priority] - priorityOrder[b.priority];
     if (pd !== 0) return pd;
-    if (a.due && b.due) return new Date(a.due) - new Date(b.due);
+    if (a.due && b.due) return parseLocalDate(a.due) - parseLocalDate(b.due);
     if (a.due) return -1;
     if (b.due) return 1;
     return 0;
@@ -250,6 +265,13 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
             />
           </div>
         </div>
+
+        {error && (
+          <div className="todo-error" role="alert">
+            <span>{error}</span>
+            <button type="button" className="todo-error__close" onClick={() => setError("")} aria-label="Dismiss">✕</button>
+          </div>
+        )}
 
         {/* Task list */}
         <div className="todo-list">

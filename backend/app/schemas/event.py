@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 class EventCreate(BaseModel):
     title: str
@@ -12,11 +12,10 @@ class EventCreate(BaseModel):
     countdown: bool = False
 
 class EventOut(EventCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     user_id: int
-
-    class Config:
-        from_attributes = True
 
 class EventUpdate(BaseModel):
     title: str | None = None
@@ -26,4 +25,8 @@ class EventUpdate(BaseModel):
     location: str | None = None
     repeat: str | None = None
     repeat_until: str | None = None
+    recurring_id: str | None = None  # null detaches the event from its series
     countdown: bool | None = None
+
+# Fields an update may set to null; any other explicit null is rejected.
+EVENT_NULLABLE_FIELDS = {"recurring_id"}

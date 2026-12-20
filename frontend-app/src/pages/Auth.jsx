@@ -22,10 +22,8 @@ export default function Auth({ onLogin }) {
     if (mode === "signup" && !form.username.trim()) errs.username = "Username is required.";
     if (!form.email.trim()) errs.email = "Email is required.";
     else if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = "Enter a valid email.";
-    if (mode !== "forgot") {
-      if (!form.password) errs.password = "Password is required.";
-      else if (mode === "signup" && form.password.length < 8) errs.password = "Password must be at least 8 characters.";
-    }
+    if (!form.password) errs.password = "Password is required.";
+    else if (mode === "signup" && form.password.length < 8) errs.password = "Password must be at least 8 characters.";
     if (mode === "signup" && form.password !== form.confirmPassword) {
       errs.confirmPassword = "Passwords do not match.";
     }
@@ -41,11 +39,6 @@ export default function Auth({ onLogin }) {
 
     const run = async () => {
       try {
-        if (mode === "forgot") {
-          setMode("signin");
-          setLoading(false);
-          return;
-        }
         if (mode === "signup") {
           await registerUser(form.username, form.email, form.password);
         }
@@ -78,7 +71,6 @@ export default function Auth({ onLogin }) {
 
   const isSignIn = mode === "signin";
   const isSignUp = mode === "signup";
-  const isForgot = mode === "forgot";
 
   return (
     <div className="auth">
@@ -101,21 +93,17 @@ export default function Auth({ onLogin }) {
           <h1 className="auth__title">
             {isSignIn && "Welcome back"}
             {isSignUp && "Create account"}
-            {isForgot && "Reset password"}
           </h1>
           <p className="auth__sub">
             {isSignIn && "Sign in to your Schedula account."}
             {isSignUp && "Start organising your timetable."}
-            {isForgot && "We'll send a reset link to your email."}
           </p>
         </div>
 
-        {!isForgot && (
-          <div className="auth__tabs">
-            <button type="button" className={`auth__tab${isSignIn ? " auth__tab--active" : ""}`} onClick={() => switchMode("signin")}>Sign in</button>
-            <button type="button" className={`auth__tab${isSignUp ? " auth__tab--active" : ""}`} onClick={() => switchMode("signup")}>Sign up</button>
-          </div>
-        )}
+        <div className="auth__tabs">
+          <button type="button" className={`auth__tab${isSignIn ? " auth__tab--active" : ""}`} onClick={() => switchMode("signin")}>Sign in</button>
+          <button type="button" className={`auth__tab${isSignUp ? " auth__tab--active" : ""}`} onClick={() => switchMode("signup")}>Sign up</button>
+        </div>
 
         <form className="auth__form" onSubmit={handleSubmit} noValidate>
           {isSignUp && (
@@ -132,11 +120,18 @@ export default function Auth({ onLogin }) {
             {errors.email && <span className="auth__error">{errors.email}</span>}
           </div>
 
-          {!isForgot && (
-            <div className={`auth__field${errors.password ? " auth__field--error" : ""}`}>
+          <div className={`auth__field${errors.password ? " auth__field--error" : ""}`}>
               <div className="auth__label-row">
                 <label className="auth__label">Password</label>
-                {isSignIn && <button type="button" className="auth__forgot-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
+                {isSignIn && (
+                  <button
+                    type="button"
+                    className="auth__forgot-link"
+                    onClick={() => setErrors({ form: "Password reset isn't available yet. If you're running Schedula locally, you can create a new account." })}
+                  >
+                    Forgot password?
+                  </button>
+                )}
               </div>
               <div className="auth__input-wrap">
                 <input className="auth__input" type={showPassword ? "text" : "password"} name="password" value={form.password} onChange={handleChange} placeholder={isSignUp ? "At least 8 characters" : "Enter your password"} autoComplete={isSignUp ? "new-password" : "current-password"} />
@@ -145,8 +140,7 @@ export default function Auth({ onLogin }) {
                 </button>
               </div>
               {errors.password && <span className="auth__error">{errors.password}</span>}
-            </div>
-          )}
+          </div>
 
           {isSignUp && (
             <div className={`auth__field${errors.confirmPassword ? " auth__field--error" : ""}`}>
@@ -164,22 +158,18 @@ export default function Auth({ onLogin }) {
 
           <button className={`auth__submit${loading ? " auth__submit--loading" : ""}`} type="submit" disabled={loading}>
             {loading ? <span className="auth__spinner" /> : (
-              <>{isSignIn && "Sign in"}{isSignUp && "Create account"}{isForgot && "Send reset link"}</>
+              <>{isSignIn && "Sign in"}{isSignUp && "Create account"}</>
             )}
           </button>
         </form>
 
         <div className="auth__footer">
-          {isForgot ? (
-            <button type="button" className="auth__switch" onClick={() => switchMode("signin")}>← Back to sign in</button>
-          ) : (
-            <p className="auth__switch-text">
-              {isSignIn ? "Don't have an account? " : "Already have an account? "}
-              <button type="button" className="auth__switch" onClick={() => switchMode(isSignIn ? "signup" : "signin")}>
-                {isSignIn ? "Sign up" : "Sign in"}
-              </button>
-            </p>
-          )}
+          <p className="auth__switch-text">
+            {isSignIn ? "Don't have an account? " : "Already have an account? "}
+            <button type="button" className="auth__switch" onClick={() => switchMode(isSignIn ? "signup" : "signin")}>
+              {isSignIn ? "Sign up" : "Sign in"}
+            </button>
+          </p>
         </div>
       </div>
     </div>

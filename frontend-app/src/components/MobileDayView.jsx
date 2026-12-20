@@ -175,7 +175,7 @@ export default function MobileDayView({
             className="mdv__col"
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
-              const y = e.clientY - rect.top + e.currentTarget.closest(".mdv__scroll").scrollTop;
+              const y = e.clientY - rect.top; // rect.top already reflects the scroll position
               const hour = Math.floor(y / PX_PER_HOUR);
               onOpenAdd(selectedDay, Math.min(23, Math.max(0, hour)));
             }}

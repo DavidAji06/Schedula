@@ -4,7 +4,8 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models.user import User
 from app.models.event import Event
-from app.schemas.event import EventCreate, EventOut, EventUpdate
+from app.schemas.event import EventCreate, EventOut, EventUpdate, EVENT_NULLABLE_FIELDS
+from app.routers.updates import update_fields
 from typing import List
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -26,7 +27,7 @@ def update_event(event_id: int, updated: EventUpdate, db: Session = Depends(get_
     event = db.query(Event).filter(Event.id == event_id, Event.user_id == current_user.id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
-    for key, value in updated.model_dump(exclude_unset=True).items():
+    for key, value in update_fields(updated, EVENT_NULLABLE_FIELDS).items():
         setattr(event, key, value)
     db.commit()
     db.refresh(event)

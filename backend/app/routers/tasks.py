@@ -4,7 +4,8 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models.user import User
 from app.models.task import Task
-from app.schemas.task import TaskCreate, TaskOut, TaskUpdate
+from app.schemas.task import TaskCreate, TaskOut, TaskUpdate, TASK_NULLABLE_FIELDS
+from app.routers.updates import update_fields
 from typing import List
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -26,7 +27,7 @@ def update_task(task_id: int, updated: TaskUpdate, db: Session = Depends(get_db)
     task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
-    for key, value in updated.model_dump(exclude_unset=True).items():
+    for key, value in update_fields(updated, TASK_NULLABLE_FIELDS).items():
         setattr(task, key, value)
     db.commit()
     db.refresh(task)
