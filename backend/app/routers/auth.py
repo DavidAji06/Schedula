@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
@@ -8,11 +9,15 @@ from app.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+def find_by_email(db: Session, email: str) -> User | None:
+    # Emails are stored lowercase now; lower() also matches accounts created before that.
+    return db.query(User).filter(func.lower(User.email) == email).first()
+
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(user: UserCreate, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == user.email).first():
+    if find_by_email(db, user.email):
         raise HTTPException(status_code=400, detail="Email already registered")
-    if db.query(User).filter(User.username == user.username).first():
+    if db.query(User).filter(func.lower(User.username) == user.username.lower()).first():
         raise HTTPException(status_code=400, detail="Username already taken")
     new_user = User(
         username=user.username,
@@ -26,7 +31,7 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 def login(user: LoginRequest, db: Session = Depends(get_db)):
-    db_user = db.query(User).filter(User.email == user.email).first()
+    db_user = find_by_email(db, user.email)
     if not db_user or not verify_password(user.password, db_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

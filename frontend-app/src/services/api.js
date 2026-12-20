@@ -80,11 +80,15 @@ function guestNextId(items) {
   return items.reduce((max, i) => Math.max(max, i.id), 0) + 1;
 }
 
-function guestCreate(kind, item, defaults) {
-  const items = guestLoad(kind);
-  const created = { ...defaults, ...item, id: guestNextId(items) };
-  guestSave(kind, [...items, created]);
+function guestCreateMany(kind, newItems, defaults, existing = guestLoad(kind)) {
+  let nextId = guestNextId(existing);
+  const created = newItems.map((item) => ({ ...defaults, ...item, id: nextId++ }));
+  guestSave(kind, [...existing, ...created]);
   return created;
+}
+
+function guestCreate(kind, item, defaults) {
+  return guestCreateMany(kind, [item], defaults)[0];
 }
 
 function guestUpdate(kind, id, changes) {
@@ -160,6 +164,42 @@ export async function updateEvent(id, event) {
   return eventFromApi(data);
 }
 
+// Creates many events in one request; the server saves all of them or none.
+export async function createEvents(events) {
+  if (isGuest()) return guestCreateMany("events", events, EVENT_DEFAULTS);
+  const data = await authFetch("/events/bulk", { method: "POST", body: JSON.stringify(events.map(eventToApi)) }, "Failed to create events");
+  return data.map(eventFromApi);
+}
+
+// changes: [{ id, ...fields }]. All are applied, or none if any fails.
+export async function updateEvents(changes) {
+  if (isGuest()) {
+    const items = guestLoad("events");
+    const byId = new Map(items.map((i) => [i.id, i]));
+    if (changes.some((c) => !byId.has(c.id))) throw new Error("Not found");
+    const updated = changes.map((c) => ({ ...byId.get(c.id), ...c }));
+    const updatedById = new Map(updated.map((u) => [u.id, u]));
+    guestSave("events", items.map((i) => updatedById.get(i.id) ?? i));
+    return updated;
+  }
+  const data = await authFetch("/events/bulk", { method: "PUT", body: JSON.stringify(changes.map(eventToApi)) }, "Failed to update events");
+  return data.map(eventFromApi);
+}
+
+// Deletes a whole series and creates `events` in its place, in one step.
+export async function replaceSeries(recurringId, events) {
+  if (isGuest()) {
+    const kept = guestLoad("events").filter((e) => e.recurringId !== recurringId);
+    return guestCreateMany("events", events, EVENT_DEFAULTS, kept);
+  }
+  const data = await authFetch(
+    `/events/series/${encodeURIComponent(recurringId)}`,
+    { method: "PUT", body: JSON.stringify(events.map(eventToApi)) },
+    "Failed to update series",
+  );
+  return data.map(eventFromApi);
+}
+
 export async function deleteEvent(id) {
   if (isGuest()) return guestDelete("events", (e) => e.id === id);
   await authFetch(`/events/${id}`, { method: "DELETE" }, "Failed to delete event");
@@ -167,7 +207,7 @@ export async function deleteEvent(id) {
 
 export async function deleteSeries(recurringId) {
   if (isGuest()) return guestDelete("events", (e) => e.recurringId === recurringId);
-  await authFetch(`/events/series/${recurringId}`, { method: "DELETE" }, "Failed to delete series");
+  await authFetch(`/events/series/${encodeURIComponent(recurringId)}`, { method: "DELETE" }, "Failed to delete series");
 }
 
 // Tasks

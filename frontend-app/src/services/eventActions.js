@@ -1,5 +1,5 @@
 // Save/delete logic shared by the week and month views, including recurring series.
-import { createEvent, updateEvent, deleteEvent, deleteSeries } from "./api";
+import { createEvent, createEvents, updateEvent, updateEvents, replaceSeries, deleteEvent, deleteSeries } from "./api";
 
 const DEFAULT_SERIES_MONTHS = 3;
 
@@ -30,18 +30,13 @@ function calendarDaysBetween(a, b) {
   return Math.round((db - da) / 86_400_000);
 }
 
-async function createAll(fields, starts, durationMs, recurringId) {
-  // Sequential so a failure part-way doesn't leave a flood of in-flight requests.
-  const created = [];
-  for (const s of starts) {
-    created.push(await createEvent({
-      ...fields,
-      start: s.toISOString(),
-      end: new Date(s.getTime() + durationMs).toISOString(),
-      recurringId,
-    }));
-  }
-  return created;
+function occurrences(fields, starts, durationMs, recurringId) {
+  return starts.map((s) => ({
+    ...fields,
+    start: s.toISOString(),
+    end: new Date(s.getTime() + durationMs).toISOString(),
+    recurringId,
+  }));
 }
 
 /**
@@ -62,7 +57,7 @@ export async function saveEvent({ payload, scope, editingId, events }) {
       return [...events, created];
     }
     const starts = buildSeries({ start: startD, repeat, repeatUntil });
-    const created = await createAll({ ...fields, ...repeatFields }, starts, durationMs, crypto.randomUUID());
+    const created = await createEvents(occurrences({ ...fields, ...repeatFields }, starts, durationMs, crypto.randomUUID()));
     return [...events, ...created];
   }
 
@@ -75,12 +70,22 @@ export async function saveEvent({ payload, scope, editingId, events }) {
       const updated = await updateEvent(editingId, { ...fields, ...repeatFields, start, end, recurringId: null });
       return events.map((e) => (e.id === editingId ? { ...e, ...updated } : e));
     }
-    // Turned into a recurring event: this event becomes the first occurrence.
+    // Turned into a recurring event: replaced by a new series starting at its (new) start time.
+    // Its countdown setting carries over to the first occurrence.
     const recurringId = crypto.randomUUID();
-    const [, ...rest] = buildSeries({ start: startD, repeat, repeatUntil });
-    const updated = await updateEvent(editingId, { ...fields, ...repeatFields, start, end, recurringId });
-    const created = await createAll({ ...fields, ...repeatFields }, rest, durationMs, recurringId);
-    return [...events.map((e) => (e.id === editingId ? { ...e, ...updated } : e)), ...created];
+    const starts = buildSeries({ start: startD, repeat, repeatUntil });
+    const series = occurrences({ ...fields, ...repeatFields }, starts, durationMs, recurringId);
+    series[0].countdown = Boolean(original.countdown);
+    // Tag the event with the new series id, then swap it for the full series in one atomic step.
+    await updateEvent(editingId, { recurringId });
+    let created;
+    try {
+      created = await replaceSeries(recurringId, series);
+    } catch (err) {
+      await updateEvent(editingId, { recurringId: null }).catch(() => {}); // undo the tag
+      throw err;
+    }
+    return [...events.filter((e) => e.id !== editingId), ...created];
   }
 
   // ── Edit one occurrence of a series ──
@@ -112,33 +117,26 @@ export async function saveEvent({ payload, scope, editingId, events }) {
     repeat !== (original.repeat ?? "none") || (repeatUntil || "") !== (original.repeatUntil || "");
 
   if (!patternChanged) {
-    const updated = await Promise.all(series.map((e) => {
+    const updated = await updateEvents(series.map((e) => {
       const s = shift(e.start);
-      return updateEvent(e.id, {
+      return {
+        id: e.id,
         ...fields,
         start: s.toISOString(),
         end: new Date(s.getTime() + durationMs).toISOString(),
-      });
+      };
     }));
     const byId = new Map(updated.map((u) => [u.id, u]));
     return events.map((e) => (byId.has(e.id) ? { ...e, ...byId.get(e.id) } : e));
   }
 
-  // Repeat pattern changed: rebuild the series from its (shifted) first occurrence.
-  await deleteSeries(original.recurringId);
+  // Repeat pattern changed: rebuild the series from its (shifted) first occurrence,
+  // replacing the old one in a single step so a failure leaves it untouched.
   const remaining = events.filter((e) => e.recurringId !== original.recurringId);
   const firstStart = shift(series[0].start);
-  if (repeat === "none") {
-    const created = await createEvent({
-      ...fields, ...repeatFields,
-      start: firstStart.toISOString(),
-      end: new Date(firstStart.getTime() + durationMs).toISOString(),
-      recurringId: null,
-    });
-    return [...remaining, created];
-  }
-  const starts = buildSeries({ start: firstStart, repeat, repeatUntil });
-  const created = await createAll({ ...fields, ...repeatFields }, starts, durationMs, crypto.randomUUID());
+  const starts = repeat === "none" ? [firstStart] : buildSeries({ start: firstStart, repeat, repeatUntil });
+  const newId = repeat === "none" ? null : crypto.randomUUID();
+  const created = await replaceSeries(original.recurringId, occurrences({ ...fields, ...repeatFields }, starts, durationMs, newId));
   return [...remaining, ...created];
 }
 

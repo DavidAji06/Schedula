@@ -50,7 +50,7 @@ A full-stack AI-powered timetable app built for students. Schedule lectures, tra
 
 ### Prerequisites
 - Python 3.11+
-- Node.js 18+
+- Node.js 20.19+ (or 22.12+)
 - A PostgreSQL database (e.g. a free [Supabase](https://supabase.com) project, or Postgres installed locally)
 - A Google Gemini API key (free at [aistudio.google.com](https://aistudio.google.com)); only needed for AI event parsing
 
@@ -73,7 +73,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES=480
 GEMINI_API_KEY=your_gemini_key
 ```
 
-Start the server (tables are created automatically on first run):
+Start the server. On startup it runs the database migrations (in `backend/migrations/`), which create the tables on a new database and add any missing columns to one made by an older version:
 
 ```bash
 uvicorn app.main:app --reload
@@ -97,6 +97,29 @@ VITE_API_URL=http://127.0.0.1:8000
 
 ---
 
+### Tests
+
+```bash
+# from the repo root
+(cd backend && pip install -r requirements-dev.txt && python -m pytest)   # API tests on a throwaway SQLite DB
+(cd frontend-app && npm test)                                             # Vitest
+```
+
+GitHub Actions runs both, plus lint and the production build, on every push to `main` and every pull request.
+
+### Database migrations
+
+The schema is managed with Alembic. To manage migrations yourself instead of at startup, set `RUN_MIGRATIONS=0` and run them as a deploy step:
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+After changing a model, add a new migration file under `backend/migrations/versions/`.
+
+---
+
 ## Project Structure
 
 ```
@@ -109,14 +132,17 @@ Schedula/
 │   │   ├── auth.py        # JWT logic
 │   │   ├── database.py    # DB connection
 │   │   ├── deps.py        # Current-user dependency
+│   │   ├── migrate.py     # Runs the Alembic migrations
 │   │   └── main.py        # App entry point
-│   └── requirements.txt
+│   ├── migrations/        # Alembic migrations
+│   ├── tests/             # pytest API tests
+│   ├── requirements.txt
+│   └── requirements-dev.txt
 └── frontend-app/
     └── src/
         ├── components/    # EventModal, WeeklyCalendarGrid, MonthlyCalendarGrid, TodoSidebar, MobileDayView
-        ├── hooks/         # useIsMobile
         ├── pages/         # Landing, Auth
-        ├── services/      # api.js (API client + guest-mode local storage)
+        ├── services/      # api.js (API client + guest-mode local storage), eventActions.js (save/delete incl. recurring series)
         └── styles/        # CSS per component + mobile.css
 ```
 
