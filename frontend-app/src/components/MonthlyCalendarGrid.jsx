@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/monthlyCalendarGrid.css";
 import "../styles/components/mobile.css";
 import EventModal from "./EventModal";
 import TodoSidebar from "./Todosidebar";
-import { useNavigate } from "react-router-dom";
+import CalendarHeader from "./CalendarHeader";
+import { RepeatGlyph } from "./Glyphs";
 import { saveEvent, removeEvent } from "../services/eventActions";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -37,15 +38,19 @@ function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, username, onLogout }) {
-  const navigate = useNavigate();
+export default function MonthlyCalendarGrid({ view, onToggleView, events, setEvents, username, onLogout }) {
   const [monthCursor, setMonthCursor] = useState(() => new Date());
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [todoOpen, setTodoOpen] = useState(false);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  // Tick every minute so the next-up board stays current
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const cells = useMemo(() => buildMonthGrid(monthCursor), [monthCursor]);
   const eventToEdit = editingId ? events.find((e) => e.id === editingId) : null;
@@ -65,13 +70,6 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
   function closeModal() {
     setModalOpen(false);
     setEditingId(null);
-  }
-
-  function confirmLogout() {
-    setLogoutConfirmOpen(false);
-    setMenuOpen(false);
-    onLogout();
-    navigate("/");
   }
 
   // Throws on failure so the modal can show the error and stay open.
@@ -94,6 +92,10 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
     setMonthCursor((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1));
   }
 
+  function thisMonth() {
+    setMonthCursor(new Date());
+  }
+
   function eventsOnDay(dayDate) {
     return events
       .map((ev) => ({ ...ev, startD: new Date(ev.start) }))
@@ -101,8 +103,9 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
       .sort((a, b) => a.startD - b.startD);
   }
 
-  const monthLabel = monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-  const today = new Date();
+  const monthLabel = monthCursor.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const today = now;
+  const isThisMonth = monthCursor.getFullYear() === today.getFullYear() && monthCursor.getMonth() === today.getMonth();
 
   const initialStart = useMemo(() => {
     const d = new Date(selectedDate);
@@ -117,7 +120,7 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
   }, [selectedDate]);
 
   return (
-    <div className="month">
+    <div className="cal-page month">
       <EventModal
         open={modalOpen}
         mode={editingId ? "edit" : "add"}
@@ -129,100 +132,24 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
         onDelete={handleDelete}
       />
 
-      {logoutConfirmOpen && (
-        <div className="modal" role="dialog" aria-modal="true" onMouseDown={() => setLogoutConfirmOpen(false)}>
-          <div className="modal__panel" style={{ maxWidth: 380 }} onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal__header">
-              <h2 className="modal__title">Sign out?</h2>
-              <button className="modal__close" type="button" onClick={() => setLogoutConfirmOpen(false)}>✕</button>
-            </div>
-            <div className="form">
-              <p style={{ margin: 0, fontSize: 13, color: "var(--text2)" }}>
-                You'll need to sign in again to access your timetable.
-              </p>
-              <div className="form__actions">
-                <button className="btn" type="button" onClick={() => setLogoutConfirmOpen(false)}>Cancel</button>
-                <button className="btn btn--danger" style={{ marginRight: 0 }} type="button" onClick={confirmLogout}>
-                  Sign out
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Mobile hamburger menu ── */}
-      {menuOpen && (
-        <>
-          <div className="ham-overlay" onClick={() => setMenuOpen(false)} />
-          <div className="ham-sheet" role="dialog" aria-modal="true">
-            <div className="ham-handle" />
-            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); navigate("/"); }}>
-              ← Home
-            </button>
-            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); onToggleView(); }}>
-              📆 Switch to week view
-            </button>
-            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); setTodoOpen(true); }}>
-              ✓ Tasks
-            </button>
-            <button className="ham-item ham-item--danger" type="button" onClick={() => { setMenuOpen(false); setLogoutConfirmOpen(true); }}>
-              ⏻ Sign out
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* ── Floating Add button (mobile only) ── */}
-      <button
-        className="fab-add"
-        type="button"
-        aria-label="Add event"
-        onClick={() => openAddForDate(new Date())}
-      >
-        +
-      </button>
-
-      <header className="month__topbar">
-        <div>
-          {username && <p className="month__welcome">Welcome, {username}</p>}
-          <h1 className="month__title">Monthly Timetable</h1>
-          <p className="month__subtitle">{monthLabel}</p>
-        </div>
-
-        <div className="month__actions">
-          <button className="month__iconBtn" type="button" onClick={() => navigate("/")}>
-            ← Home
-          </button>
-          <button className="month__iconBtn" type="button" onClick={onToggleView}>
-            📆 Week
-          </button>
-          <button
-            className="month__btn"
-            type="button"
-            onClick={() => openAddForDate(new Date())}
-          >
-            + Add event
-          </button>
-          <button className="month__iconBtn" type="button" onClick={() => setTodoOpen(true)}>
-            ✓ Tasks
-          </button>
-          <button className="month__iconBtn" type="button" onClick={() => setLogoutConfirmOpen(true)} title="Sign out">
-            ⏻
-          </button>
-          <button className="ham-trigger" type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            ☰
-          </button>
-        </div>
-      </header>
+      <CalendarHeader
+        view={view}
+        onToggleView={onToggleView}
+        title={monthLabel}
+        periodLabel="month"
+        onPrev={prevMonth}
+        onNext={nextMonth}
+        onToday={thisMonth}
+        isCurrent={isThisMonth}
+        events={events}
+        now={now}
+        username={username}
+        onAdd={() => openAddForDate(new Date())}
+        onOpenTasks={() => setTodoOpen(true)}
+        onLogout={onLogout}
+      />
 
       <section className="month__card">
-        <div className="month__nav">
-          <button className="month__iconBtn" type="button" onClick={prevMonth}>←</button>
-          <div className="month__navLabel">{monthLabel}</div>
-          <button className="month__iconBtn" type="button" onClick={nextMonth}>→</button>
-        </div>
-
         <div className="monthGrid monthGrid--head">
           {DOW.map((d) => (
             <div key={d} className="monthCell monthCell--head">{d}</div>
@@ -244,24 +171,36 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
                   isToday ? "monthCell--today" : "",
                 ].join(" ")}
                 onDoubleClick={() => openAddForDate(date)}
+                title="Double-click to add an event"
               >
-                <div className="monthCell__num">{date.getDate()}</div>
+                <div className="monthCell__top">
+                  <span className="monthCell__num">{date.getDate()}</span>
+                  {isToday && <span className="sr-only">(today)</span>}
+                  <button
+                    className="monthCell__add"
+                    type="button"
+                    aria-label={`Add event on ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`}
+                    onClick={() => openAddForDate(date)}
+                  >+</button>
+                </div>
 
                 <div className="monthCell__events">
                   {dayEvents.slice(0, 3).map((ev) => (
                     <div
                       key={ev.id}
-                      className={`monthChip monthChip--${ev.category}`}
+                      className="monthChip"
                       role="button"
                       tabIndex={0}
                       onClick={() => openEdit(ev)}
                       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openEdit(ev)}
                     >
-                      <span className="monthChip__time">{new Date(ev.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                      {ev.title}
+                      <span className={`swatch swatch--${ev.category}`} />
+                      <span className="monthChip__time">{new Date(ev.start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                      <span className="monthChip__title">{ev.title}</span>
+                      {ev.recurringId && <RepeatGlyph size={9} />}
                     </div>
                   ))}
-                  {dayEvents.length > 3 && <div className="monthMore">+{dayEvents.length - 3} more</div>}
+                  {dayEvents.length > 3 && <div className="monthMore">{dayEvents.length - 3} more</div>}
                 </div>
               </div>
             );
@@ -270,7 +209,7 @@ export default function MonthlyCalendarGrid({ onToggleView, events, setEvents, u
       </section>
 
       {createPortal(
-        <TodoSidebar open={todoOpen} onOpen={() => setTodoOpen(true)} onClose={() => setTodoOpen(false)} />,
+        <TodoSidebar open={todoOpen} onClose={() => setTodoOpen(false)} />,
         document.body
       )}
     </div>

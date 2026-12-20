@@ -11,8 +11,8 @@ const render = (path) =>
   );
 
 describe("routes render", () => {
-  it("landing page", () => expect(render("/")).toContain("Your timetable"));
+  it("landing page", () => expect(render("/")).toContain("Know what"));
   it("sign-in page", () => expect(render("/auth")).toContain("Welcome back"));
-  it("calendar", () => expect(render("/app")).toContain("Weekly Timetable"));
+  it("calendar", () => expect(render("/app")).toContain("Weekly timetable"));
   it("unknown paths render a redirect without crashing", () => expect(render("/nope")).toBe(""));
 });

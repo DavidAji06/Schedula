@@ -10,10 +10,17 @@ function toLocalInputValue(d) {
 const CATEGORIES = ["lecture", "assignment", "society", "personal"];
 const REPEATS = ["none", "daily", "weekly", "monthly"];
 
+const CATEGORY_LABELS = {
+  lecture: "Lecture",
+  assignment: "Assignment",
+  society: "Society",
+  personal: "Personal",
+};
+
 const EXAMPLES = [
-  "Gym every Tuesday and Thursday at 6pm for 1 hour",
-  "COMP16412 lecture Monday 10am–12pm weekly",
-  "Dentist appointment next Friday at 2:30pm",
+  "Gym every Tuesday and Thursday at 6pm for an hour",
+  "COMP16412 lecture Mondays 10 till 12, weekly",
+  "Dentist next Friday at 2:30pm",
 ];
 
 export default function EventModal({
@@ -105,7 +112,7 @@ export default function EventModal({
       setAiSuccess(true);
       setTimeout(() => setAiSuccess(false), 2500);
     } catch (err) {
-      setAiError(isGuest() ? err.message : "Couldn't parse that — try rephrasing.");
+      setAiError(isGuest() ? err.message : "Couldn't read that. Try adding a day and a time.");
     } finally {
       setAiLoading(false);
     }
@@ -127,13 +134,13 @@ export default function EventModal({
     const startDate = new Date(form.start);
     const endDate = new Date(form.end);
 
-    if (!form.title.trim()) { setError("Title is required."); return null; }
+    if (!form.title.trim()) { setError("Give the event a title."); return null; }
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-      setError("Please enter valid start/end."); return null;
+      setError("Add a start and end time."); return null;
     }
-    if (endDate <= startDate) { setError("End time must be after start time."); return null; }
+    if (endDate <= startDate) { setError("The end time needs to be after the start time."); return null; }
     if (form.repeat !== "none" && form.repeatUntil && new Date(`${form.repeatUntil}T23:59:59`) < startDate) {
-      setError("\"Repeat until\" must be on or after the start date."); return null;
+      setError("\"Repeat until\" needs to be on or after the start date."); return null;
     }
 
     return {
@@ -154,7 +161,7 @@ export default function EventModal({
       await action();
     } catch (err) {
       setScopePrompt(null);
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(err.message || "That didn't save. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -196,33 +203,31 @@ export default function EventModal({
 
   if (scopePrompt) {
     const deleting = scopePrompt === "delete";
+    const verb = deleting ? "Delete" : "Change";
     return (
-      <div className="modal" role="dialog" aria-modal="true" onMouseDown={onClose}>
-        <div className="modal__panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="scope-title" onMouseDown={onClose}>
+        <div className="modal__panel modal__panel--narrow" onMouseDown={(e) => e.stopPropagation()}>
           <div className="modal__header">
-            <h2 className="modal__title">{deleting ? "Delete recurring event" : "Edit recurring event"}</h2>
-            <button className="modal__close" type="button" onClick={onClose}>✕</button>
+            <h2 className="modal__title" id="scope-title">{deleting ? "Delete a repeating event" : "Edit a repeating event"}</h2>
+            <button className="modal__close" type="button" aria-label="Close" onClick={onClose}>&times;</button>
           </div>
           <div className="form">
-            <p className="recur__scope-desc">
-              This event repeats. What do you want to {deleting ? "delete" : "edit"}?
-            </p>
-            <div className="recur__scope-btns">
-              <button className="btn recur__scope-btn" type="button" disabled={busy} onClick={() => chooseScope("this")}>
-                <span className="recur__scope-icon">📅</span>
-                <span>This event only</span>
+            <p className="modal__text">This event is part of a series. What should the {deleting ? "delete" : "change"} apply to?</p>
+            <div className="scope">
+              <button className="scope__opt" type="button" disabled={busy} onClick={() => chooseScope("this")}>
+                <span className="scope__title">{verb} this event only</span>
+                <span className="scope__hint">
+                  {deleting ? "The rest of the series stays." : "It stays in the series unless you set it to \u201cDoes not repeat\u201d."}
+                </span>
               </button>
-              <button className="btn recur__scope-btn" type="button" disabled={busy} onClick={() => chooseScope("all")}>
-                <span className="recur__scope-icon">🔁</span>
-                <span>All events in series</span>
+              <button className="scope__opt" type="button" disabled={busy} onClick={() => chooseScope("all")}>
+                <span className="scope__title">{verb} every event in the series</span>
+                <span className="scope__hint">{deleting ? "Removes all of them from your timetable." : "Applies to past and future events."}</span>
               </button>
             </div>
-            {!deleting && (
-              <p className="recur__scope-desc">
-                &ldquo;This event only&rdquo; keeps it in the series unless you set it to &ldquo;Does not repeat&rdquo;.
-              </p>
-            )}
-            <button className="btn" type="button" disabled={busy} onClick={() => setScopePrompt(null)}>← Cancel</button>
+            <div className="form__actions">
+              <button className="btn btn--quiet" type="button" disabled={busy} onClick={() => setScopePrompt(null)}>Go back</button>
+            </div>
           </div>
         </div>
       </div>
@@ -230,24 +235,23 @@ export default function EventModal({
   }
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" onMouseDown={onClose}>
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="event-title" onMouseDown={onClose}>
       <div className="modal__panel" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal__header">
-          <h2 className="modal__title">{mode === "edit" ? "Edit event" : "Add event"}</h2>
-          <button className="modal__close" type="button" onClick={onClose}>✕</button>
+          <h2 className="modal__title" id="event-title">{mode === "edit" ? "Edit event" : "New event"}</h2>
+          <button className="modal__close" type="button" aria-label="Close" onClick={onClose}>&times;</button>
         </div>
 
-        {/* ── AI Parse Bar (add mode only) ── */}
+        {/* Quick add: describe the event in a sentence (add mode only) */}
         {mode === "add" && (
-          <div className="ai-bar">
-            <div className="ai-bar__label">
-              <span className="ai-bar__badge">✦ AI</span>
-              <span className="ai-bar__hint">Describe your event in plain English</span>
-            </div>
-            <div className="ai-bar__row">
+          <div className="quick">
+            <label className="quick__label" htmlFor="quick-input">Quick add</label>
+            <p className="quick__hint">Write it the way you&rsquo;d say it and the details below fill themselves in.</p>
+            <div className="quick__row">
               <input
+                id="quick-input"
                 ref={aiInputRef}
-                className="ai-bar__input"
+                className="field__input quick__input"
                 type="text"
                 value={aiText}
                 onChange={(e) => { setAiText(e.target.value); setAiError(""); }}
@@ -256,23 +260,16 @@ export default function EventModal({
                 disabled={aiLoading}
               />
               <button
-                className={`ai-bar__btn${aiLoading ? " ai-bar__btn--loading" : ""}${aiSuccess ? " ai-bar__btn--success" : ""}`}
+                className={`btn btn--primary quick__btn${aiSuccess ? " quick__btn--done" : ""}`}
                 type="button"
                 onClick={handleAIParse}
                 disabled={aiLoading || !aiText.trim()}
-                aria-label="Parse with AI"
               >
-                {aiLoading ? (
-                  <span className="ai-bar__spinner" />
-                ) : aiSuccess ? (
-                  "✓"
-                ) : (
-                  "→"
-                )}
+                {aiLoading ? "Reading\u2026" : aiSuccess ? "Filled in" : "Fill in"}
               </button>
             </div>
-            {aiError && <p className="ai-bar__error">{aiError}</p>}
-            {aiSuccess && <p className="ai-bar__success">Fields filled — check and save ↓</p>}
+            {aiError && <p className="quick__msg quick__msg--error" role="alert">{aiError}</p>}
+            {aiSuccess && <p className="quick__msg" role="status">Check the details, then save.</p>}
           </div>
         )}
 
@@ -285,19 +282,29 @@ export default function EventModal({
               name="title"
               value={form.title}
               onChange={handleChange}
-              placeholder="e.g. COMP11120 Lecture"
+              placeholder="COMP11120 Lecture"
             />
           </label>
 
-          <label className="field">
-            <span className="field__label">Category</span>
-            <select className="field__input" name="category" value={form.category} onChange={handleChange}>
-              <option value="lecture">Lecture</option>
-              <option value="assignment">Assignment</option>
-              <option value="society">Society</option>
-              <option value="personal">Personal</option>
-            </select>
-          </label>
+          <fieldset className="field cats">
+            <legend className="field__label">Category</legend>
+            <div className="cats__row">
+              {CATEGORIES.map((c) => (
+                <label key={c} className={`cats__opt${form.category === c ? " cats__opt--on" : ""}`}>
+                  <input
+                    className="sr-only"
+                    type="radio"
+                    name="category"
+                    value={c}
+                    checked={form.category === c}
+                    onChange={handleChange}
+                  />
+                  <span className={`swatch swatch--${c}`} />
+                  {CATEGORY_LABELS[c]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div className="form__row">
             <label className="field">
@@ -311,13 +318,13 @@ export default function EventModal({
           </div>
 
           <label className="field">
-            <span className="field__label">Location (optional)</span>
+            <span className="field__label">Where <span className="field__opt">optional</span></span>
             <input
               className="field__input"
               name="location"
               value={form.location}
               onChange={handleChange}
-              placeholder="e.g. Kilburn LT1"
+              placeholder="Kilburn LT1"
             />
           </label>
 
@@ -346,26 +353,26 @@ export default function EventModal({
           </div>
 
           {form.repeat !== "none" && (
-            <div className="recur__badge">
-              🔁 Repeats {form.repeat}{form.repeatUntil
-                ? ` until ${new Date(`${form.repeatUntil}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
-                : " (3 months)"}
-            </div>
+            <p className="recur__note">
+              Repeats {form.repeat}{form.repeatUntil
+                ? ` until ${new Date(`${form.repeatUntil}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                : " for the next 3 months"}.
+            </p>
           )}
 
-          {error && <div className="form__error">{error}</div>}
+          {error && <div className="form__error" role="alert">{error}</div>}
 
           <div className="form__actions">
             {mode === "edit" && (
-              <button className="btn btn--danger" type="button" onClick={handleDeleteClick} disabled={busy}>Delete</button>
+              <button className="btn btn--danger" type="button" onClick={handleDeleteClick} disabled={busy}>Delete event</button>
             )}
-            <button className="btn" type="button" onClick={onClose}>Cancel</button>
+            <button className="btn btn--quiet" type="button" onClick={onClose}>Cancel</button>
             <button className="btn btn--primary" type="submit" disabled={busy}>
-              {busy ? "Saving…" : mode === "edit" ? "Save changes" : "Save"}
+              {busy ? "Saving\u2026" : mode === "edit" ? "Save changes" : "Add to timetable"}
             </button>
           </div>
         </form>
       </div>
     </div>
   );
-}
+}

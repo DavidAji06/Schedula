@@ -1,74 +1,294 @@
+/* Schedula design tokens and shared primitives.
+   Direction: a printed timetable with one departures board.
+   Colour only ever means a category; signal yellow only ever means "now". */
+
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /* Paper and ink */
+  --paper:      #e7e9e4;
+  --sheet:      #f4f5f1;
+  --ink:        #1b2220;
+  --ink-2:      #59625e;
+  --ink-3:      #8a918d;
+  --rule:       rgba(27, 34, 32, 0.14);
+  --rule-soft:  rgba(27, 34, 32, 0.07);
+  --wash:       rgba(27, 34, 32, 0.04);
+
+  /* Departures board */
+  --board:      #18201e;
+  --board-2:    #232c2a;
+  --flap:       #f1eee6;
+  --flap-dim:   #8d968f;
+  --signal:     #e3b23c;
+  --signal-lo:  rgba(227, 178, 60, 0.16);
+
+  /* Category inks */
+  --c-lecture:    #2d4a8c;
+  --c-assignment: #a3313c;
+  --c-society:    #2e6e4e;
+  --c-personal:   #6e3f66;
+
+  /* Status */
+  --danger:     #a3313c;
+  --ok:         #2e6e4e;
+
+  /* Type: one family, two widths */
+  --font: 'Archivo Variable', 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --narrow: 72%;
+  --narrower: 64%;
+
+  /* Shape */
+  --r-sm: 3px;
+  --r-md: 6px;
+  --r-lg: 10px;
+
+  font-family: var(--font);
+  font-size: 15px;
   line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
+  font-weight: 420;
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-html, body, #root {
-  height: 100%;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
-* { box-sizing: border-box; }
-body { margin: 0; }
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
+html, body, #root { height: 100%; }
 
 body {
   margin: 0;
   width: 100%;
-  height: 100vh;
   overflow: hidden;
+  background: var(--paper);
 }
 
-h1 {
-  font-size: 3.2em;
+h1, h2, h3, p { margin: 0; }
+
+a { color: inherit; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button { cursor: pointer; }
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+::selection { background: var(--signal); color: var(--ink); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Wordmark: condensed and heavy, like the name on a timetable cover */
+.wordmark {
+  font-family: var(--font);
+  font-stretch: var(--narrower);
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 560;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 120ms, border-color 120ms;
+}
+.btn:hover { border-color: var(--ink-3); background: #fff; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn--primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--sheet);
+}
+.btn--primary:hover { background: #2b3532; border-color: #2b3532; }
+
+.btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+.btn--quiet:hover { color: var(--ink); background: var(--wash); border-color: transparent; }
+
+.btn--danger {
+  margin-right: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--danger);
+  padding: 0 6px;
+}
+.btn--danger:hover { background: rgba(163, 49, 60, 0.08); border-color: transparent; }
+
+/* Dialogs */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(27, 34, 32, 0.42);
+}
+
+.modal__panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  box-shadow: 0 24px 60px rgba(27, 34, 32, 0.22);
+  animation: panel-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.modal__panel--narrow { max-width: 400px; }
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.modal__title {
+  font-stretch: var(--narrow);
+  font-size: 24px;
+  font-weight: 760;
   line-height: 1.1;
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
+.modal__close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 22px;
+  line-height: 1;
 }
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+.modal__close:hover { background: var(--wash); color: var(--ink); }
+
+.modal__text { font-size: 14px; color: var(--ink-2); }
+
+/* Forms */
+.form {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
+.form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+.field__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.field__input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.field__input::placeholder { color: var(--ink-3); }
+.field__input:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(27, 34, 32, 0.1);
+}
+
+.form__error {
+  padding: 10px 12px;
+  border: 1px solid rgba(163, 49, 60, 0.35);
+  border-radius: var(--r-md);
+  background: rgba(163, 49, 60, 0.06);
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+.form__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Small swatch used wherever a category or priority is named */
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.swatch--lecture    { background: var(--c-lecture); }
+.swatch--assignment { background: var(--c-assignment); }
+.swatch--society    { background: var(--c-society); }
+.swatch--personal   { background: var(--c-personal); }
+
+@media (max-width: 520px) {
+  .form__row { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
   }
 }

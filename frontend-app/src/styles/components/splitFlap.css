@@ -1,0 +1,65 @@
+/* Split-flap characters */
+.flap {
+  display: inline-flex;
+  gap: 2px;
+  font-stretch: var(--narrow);
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--flap);
+}
+
+.flap__cell {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  width: 0.8em;
+  height: 1.34em;
+}
+
+/* two leaves with a hairline gap between them: the hinge sits behind the letter */
+.flap__cell::before,
+.flap__cell::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  background: #29332f;
+}
+.flap__cell::before { top: 0; bottom: calc(50% + 0.5px); border-radius: 2px 2px 0 0; }
+.flap__cell::after  { bottom: 0; top: calc(50% + 0.5px); border-radius: 0 0 2px 2px; background: #2e3835; }
+
+.flap--signal { color: var(--signal); }
+
+/* Compact board in the calendar header */
+.nextup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 12px 7px 10px;
+  border-radius: var(--r-md);
+  background: var(--board);
+  color: var(--flap);
+  font-size: 12.5px;
+}
+
+.nextup__label {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--flap-dim);
+  white-space: nowrap;
+}
+
+.nextup .swatch { width: 8px; height: 8px; }
+
+@media (min-width: 769px) and (max-width: 1180px) {
+  .nextup__title { display: none; }
+}
+
+@media (max-width: 768px) {
+  .nextup { font-size: 11.5px; gap: 7px; justify-content: flex-start; }
+  .nextup__label { display: none; }
+}

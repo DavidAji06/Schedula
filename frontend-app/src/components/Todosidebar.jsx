@@ -18,13 +18,13 @@ function formatDue(dateStr) {
   today.setHours(0, 0, 0, 0);
   due.setHours(0, 0, 0, 0);
   const diff = Math.round((due - today) / 86_400_000);
-  if (diff < 0)  return { label: `${Math.abs(diff)}d overdue`, overdue: true };
+  if (diff < 0)  return { label: diff === -1 ? "1 day overdue" : `${Math.abs(diff)} days overdue`, overdue: true };
   if (diff === 0) return { label: "Due today", overdue: false };
   if (diff === 1) return { label: "Due tomorrow", overdue: false };
-  return { label: `Due ${due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`, overdue: false };
+  return { label: `Due ${due.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`, overdue: false };
 }
 
-export default function TodoSidebar({ open, onOpen, onClose }) {
+export default function TodoSidebar({ open, onClose }) {
   const [tasks, setTasks] = useState([]);
   const [filter, setFilter] = useState("all");
   const [title, setTitle] = useState("");
@@ -147,20 +147,6 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
 
   return (
     <>
-      {/* Tab toggle button */}
-      <button
-        className="todo-toggle"
-        onClick={open ? onClose : onOpen}
-        aria-label="Toggle to-do list"
-        style={{ display: open ? "none" : undefined }}
-      >
-        {activeCount > 0 && (
-          <span className="todo-toggle__badge">{activeCount}</span>
-        )}
-        <span style={{ fontSize: 16 }}>✓</span>
-        <span className="todo-toggle__label">Tasks</span>
-      </button>
-
       {/* Overlay */}
       <div
         className={`todo-overlay${open ? " todo-overlay--open" : ""}`}
@@ -171,32 +157,37 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
       {/* Sidebar */}
       <aside
         className={`todo-sidebar${open ? " todo-sidebar--open" : ""}`}
-        role="complementary"
-        aria-label="To-do list"
+        aria-label="Tasks"
+        aria-hidden={!open}
+        inert={!open ? true : undefined}
       >
         {/* Header */}
         <div className="todo-header">
           <div className="todo-header__left">
-            <span className="todo-header__title">To-Do List</span>
+            <h2 className="todo-header__title">Tasks</h2>
             <span className="todo-header__sub">
-              {activeCount} remaining · {doneCount} done
+              {activeCount} to do, {doneCount} done
             </span>
           </div>
-          <button className="todo-close" onClick={onClose} aria-label="Close">✕</button>
+          <button className="modal__close" type="button" onClick={onClose} aria-label="Close tasks">&times;</button>
         </div>
 
         {/* Filter tabs */}
         <div className="todo-filters">
-          {["all", "active", "done"].map((f) => (
+          {[
+            { key: "all", label: "All", count: tasks.length },
+            { key: "active", label: "To do", count: activeCount },
+            { key: "done", label: "Done", count: doneCount },
+          ].map((f) => (
             <button
-              key={f}
-              className={`todo-filter${filter === f ? " todo-filter--active" : ""}`}
-              onClick={() => setFilter(f)}
+              key={f.key}
+              type="button"
+              className={`todo-filter${filter === f.key ? " todo-filter--active" : ""}`}
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
             >
-              {f.charAt(0).toUpperCase() + f.slice(1)}
-              {f === "all"    && tasks.length > 0    && ` (${tasks.length})`}
-              {f === "active" && activeCount > 0     && ` (${activeCount})`}
-              {f === "done"   && doneCount > 0       && ` (${doneCount})`}
+              {f.label}
+              {f.count > 0 && <span className="todo-filter__count">{f.count}</span>}
             </button>
           ))}
         </div>
@@ -207,19 +198,20 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
             <input
               ref={inputRef}
               className="todo-add__input"
-              placeholder="Add a task…"
+              placeholder="Add a task"
+              aria-label="New task"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={120}
             />
             <button
-              className="todo-add__btn"
+              className="btn btn--primary todo-add__btn"
+              type="button"
               onClick={addTask}
-              aria-label="Add task"
               disabled={!title.trim()}
             >
-              +
+              Add
             </button>
           </div>
           <div className="todo-add__meta">
@@ -233,7 +225,7 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
                 <span className="todo-priority-trigger__label">
                   {priority.charAt(0).toUpperCase() + priority.slice(1)} priority
                 </span>
-                <span className={`todo-priority-chevron${priorityOpen ? " todo-priority-chevron--open" : ""}`}>▾</span>
+                <span className={`todo-priority-chevron${priorityOpen ? " todo-priority-chevron--open" : ""}`} aria-hidden="true" />
               </button>
               {priorityOpen && (
                 <div className="todo-priority-menu">
@@ -250,7 +242,6 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
                     >
                       <span className={`todo-priority-dot ${opt.cls}`} />
                       <span className="todo-priority-option__label">{opt.label}</span>
-                      {priority === opt.value && <span className="todo-priority-tick">✓</span>}
                     </button>
                   ))}
                 </div>
@@ -262,6 +253,7 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               title="Due date"
+              aria-label="Due date"
             />
           </div>
         </div>
@@ -269,7 +261,7 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
         {error && (
           <div className="todo-error" role="alert">
             <span>{error}</span>
-            <button type="button" className="todo-error__close" onClick={() => setError("")} aria-label="Dismiss">✕</button>
+            <button type="button" className="todo-error__close" onClick={() => setError("")} aria-label="Dismiss">&times;</button>
           </div>
         )}
 
@@ -277,19 +269,16 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
         <div className="todo-list">
           {sorted.length === 0 ? (
             <div className="todo-empty">
-              <span className="todo-empty__icon">
-                {filter === "done" ? "🎉" : "📋"}
-              </span>
               <span className="todo-empty__text">
                 {filter === "done"
-                  ? "Nothing completed yet"
+                  ? "Nothing ticked off yet."
                   : filter === "active"
-                  ? "All caught up!"
-                  : "No tasks yet"}
+                  ? "Nothing left to do."
+                  : "No tasks yet."}
               </span>
-              <span className="todo-empty__sub">
-                {filter === "all" && "Type above and press Enter to add one"}
-              </span>
+              {filter === "all" && (
+                <span className="todo-empty__sub">Type one above and press Enter.</span>
+              )}
             </div>
           ) : (
             sorted.map((task) => {
@@ -306,22 +295,23 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
                   {/* Checkbox */}
                   <button
                     className={`todo-check${task.done ? " todo-check--checked" : ""}`}
+                    type="button"
                     onClick={() => toggleDone(task.id)}
-                    aria-label={task.done ? "Mark incomplete" : "Mark complete"}
-                  >
-                    {task.done && "✓"}
-                  </button>
+                    aria-pressed={task.done}
+                    aria-label={`Done: ${task.title}`}
+                  />
 
                   {/* Body */}
                   <div className="todo-item__body">
                     <div className="todo-item__title">{task.title}</div>
                     <div className="todo-item__meta">
                       <span className={`todo-priority todo-priority--${task.priority}`}>
-                        {task.priority}
+                        <span className={`todo-priority-dot todo-priority-dot--${task.priority}`} />
+                        {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
                       </span>
                       {due && (
                         <span className={`todo-due${due.overdue ? " todo-due--overdue" : ""}`}>
-                          {due.overdue ? "⚠ " : "📅 "}{due.label}
+                          {due.label}
                         </span>
                       )}
                     </div>
@@ -330,10 +320,11 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
                   {/* Delete */}
                   <button
                     className="todo-delete"
+                    type="button"
                     onClick={() => deleteTask(task.id)}
-                    aria-label="Delete task"
+                    aria-label={`Delete task: ${task.title}`}
                   >
-                    ✕
+                    &times;
                   </button>
                 </div>
               );
@@ -348,8 +339,8 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
               {activeCount} task{activeCount !== 1 ? "s" : ""} left
             </span>
             {doneCount > 0 && (
-              <button className="todo-footer__clear" onClick={clearCompleted}>
-                Clear completed
+              <button className="btn btn--quiet todo-footer__clear" type="button" onClick={clearCompleted}>
+                Clear done tasks
               </button>
             )}
           </div>
@@ -357,4 +348,4 @@ export default function TodoSidebar({ open, onOpen, onClose }) {
       </aside>
     </>
   );
-}
+}

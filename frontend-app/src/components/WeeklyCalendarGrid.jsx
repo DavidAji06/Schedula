@@ -1,10 +1,11 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import "../styles/components/weeklyCalendarGrid.css";
 import "../styles/components/mobile.css";
 import EventModal from "./EventModal";
 import TodoSidebar from "./Todosidebar";
 import MobileDayView from "./MobileDayView";
+import CalendarHeader from "./CalendarHeader";
+import { RepeatGlyph, ClockGlyph } from "./Glyphs";
 import { updateEvent } from "../services/api";
 import { saveEvent, removeEvent } from "../services/eventActions";
 
@@ -91,11 +92,8 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [now, setNow] = useState(() => new Date());
   const [todoOpen, setTodoOpen] = useState(false);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [mobileDay, setMobileDay] = useState(() => new Date());
   const scrollRef = React.useRef(null);
-  const navigate = useNavigate();
 
   // Scroll to current time on mount
   useEffect(() => {
@@ -157,13 +155,6 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
     setEditingId(null);
   }
 
-  function confirmLogout() {
-    setLogoutConfirmOpen(false);
-    setMenuOpen(false);
-    onLogout();
-    navigate("/");
-  }
-
   // Throws on failure so the modal can show the error and stay open.
   async function handleSave(payload, scope) {
     setEvents(await saveEvent({ payload, scope, editingId, events }));
@@ -200,8 +191,17 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
   }
 
   function formatTime(d) {
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   }
+
+  const weekTitle = (() => {
+    const a = weekDates[0];
+    const b = weekDates[6];
+    const mon = (d) => d.toLocaleDateString("en-GB", { month: "short" });
+    return a.getMonth() === b.getMonth()
+      ? `${a.getDate()}\u2013${b.getDate()} ${mon(b)}`
+      : `${a.getDate()} ${mon(a)} \u2013 ${b.getDate()} ${mon(b)}`;
+  })();
 
   const initialStart = useMemo(() => {
     const d = new Date(selectedDate.date || selectedDate);
@@ -216,7 +216,7 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
   }, [selectedDate]);
 
   return (
-    <div className="week">
+    <div className="cal-page week">
       <EventModal
         open={modalOpen}
         mode={editingId ? "edit" : "add"}
@@ -228,107 +228,24 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
         onDelete={handleDelete}
       />
 
-      {logoutConfirmOpen && (
-        <div className="modal" role="dialog" aria-modal="true" onMouseDown={() => setLogoutConfirmOpen(false)}>
-          <div className="modal__panel" style={{ maxWidth: 380 }} onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal__header">
-              <h2 className="modal__title">Sign out?</h2>
-              <button className="modal__close" type="button" onClick={() => setLogoutConfirmOpen(false)}>✕</button>
-            </div>
-            <div className="form">
-              <p style={{ margin: 0, fontSize: 13, color: "var(--text2)" }}>
-                You'll need to sign in again to access your timetable.
-              </p>
-              <div className="form__actions">
-                <button className="btn" type="button" onClick={() => setLogoutConfirmOpen(false)}>Cancel</button>
-                <button className="btn btn--danger" style={{ marginRight: 0 }} type="button" onClick={confirmLogout}>
-                  Sign out
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <CalendarHeader
+        view={view}
+        onToggleView={onToggleView}
+        title={weekTitle}
+        periodLabel="week"
+        onPrev={prevWeek}
+        onNext={nextWeek}
+        onToday={goToToday}
+        isCurrent={isThisWeek}
+        events={events}
+        now={now}
+        username={username}
+        onAdd={() => openAddForDate(window.innerWidth <= 768 ? mobileDay : new Date())}
+        onOpenTasks={() => setTodoOpen(true)}
+        onLogout={onLogout}
+      />
 
-      {/* ── Mobile hamburger menu ── */}
-      {menuOpen && (
-        <>
-          <div className="ham-overlay" onClick={() => setMenuOpen(false)} />
-          <div className="ham-sheet" role="dialog" aria-modal="true">
-            <div className="ham-handle" />
-            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); navigate("/"); }}>
-              ← Home
-            </button>
-            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); onToggleView(); }}>
-              🗓️ Switch to month view
-            </button>
-            <button className="ham-item" type="button" onClick={() => { setMenuOpen(false); setTodoOpen(true); }}>
-              ✓ Tasks
-            </button>
-            <button className="ham-item ham-item--danger" type="button" onClick={() => { setMenuOpen(false); setLogoutConfirmOpen(true); }}>
-              ⏻ Sign out
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* ── Floating Add button (mobile only) ── */}
-      <button
-        className="fab-add"
-        type="button"
-        aria-label="Add event"
-        onClick={() => openAddForDate(mobileDay)}
-      >
-        +
-      </button>
-
-      <header className="week__topbar">
-        <div className="week__topbar__left">
-          <div>
-            {username && <p className="week__welcome">Welcome {username}</p>}
-            <h1 className="week__title">Weekly Timetable</h1>
-            <p className="week__subtitle">
-              {weekDates[0].toLocaleDateString(undefined, { month: "short", day: "numeric" })} –{" "}
-              {weekDates[6].toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-            </p>
-          </div>
-          <div className="week__nav">
-            <button className="week__navBtn" type="button" onClick={prevWeek} aria-label="Previous week">←</button>
-            {!isThisWeek && (
-              <button className="week__todayBtn" type="button" onClick={goToToday}>Today</button>
-            )}
-            <button className="week__navBtn" type="button" onClick={nextWeek} aria-label="Next week">→</button>
-          </div>
-        </div>
-
-        <div className="week__actions">
-          <button className="week__iconBtn" type="button" onClick={() => navigate("/")}>
-            ← Home
-          </button>
-
-          <button className="week__iconBtn" type="button" onClick={onToggleView}>
-            {view === "week" ? "🗓️ Month" : "📆 Week"}
-          </button>
-
-          <button className="week__btn" type="button" onClick={() => openAddForDate(new Date())}>
-            + Add event
-          </button>
-
-          <button className="week__iconBtn" type="button" onClick={() => setTodoOpen(true)}>
-            ✓ Tasks
-          </button>
-
-          <button className="week__iconBtn" type="button" onClick={() => setLogoutConfirmOpen(true)} title="Sign out">
-            ⏻
-          </button>
-
-          <button className="ham-trigger" type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            ☰
-          </button>
-        </div>
-      </header>
-
-      <TodoSidebar open={todoOpen} onOpen={() => setTodoOpen(true)} onClose={() => setTodoOpen(false)} />
+      <TodoSidebar open={todoOpen} onClose={() => setTodoOpen(false)} />
 
       {/* ── Mobile single-day view (hidden on desktop via CSS) ── */}
       <MobileDayView
@@ -351,6 +268,7 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
               <div key={label} className={`tg__head-cell${isToday ? " tg__head-cell--today" : ""}`}>
                 <span className="tg__dow">{label}</span>
                 <span className={`tg__date${isToday ? " tg__date--today" : ""}`}>{d.getDate()}</span>
+                {isToday && <span className="sr-only">(today)</span>}
               </div>
             );
           })}
@@ -431,36 +349,44 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
                     const left      = `calc(${ev.col} * (100% - 4px) / ${ev.totalCols} + 2px)`;
                     const isConflict = conflictIds.has(ev.id);
                     const countdown  = ev.countdown ? formatCountdown(ev.start) : null;
+                    // How many 15px text lines fit in the block
+                    const lines      = Math.floor((height - 9) / 15);
 
                     return (
                       <div
                         key={ev.id}
                         className={`tg__event event--${ev.category}${isConflict ? " event--conflict" : ""}`}
                         style={{ top, height, width, left }}
+                        title={isConflict ? `${ev.title} clashes with another event` : ev.title}
                         role="button"
                         tabIndex={0}
                         onClick={(e) => { e.stopPropagation(); openEdit(ev); }}
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openEdit(ev); }}
                       >
                         <div className="tg__event-title">
-                          {isConflict && <span className="event__conflict-icon">⚠️</span>}
-                          {ev.recurringId && <span className="event__recur-icon">🔁</span>}
-                          {ev.title}
+                          {ev.recurringId && <RepeatGlyph />}
+                          <span className="tg__event-name">{ev.title}</span>
                         </div>
-                        {height >= 36 && (
+                        {lines >= 2 && (
                           <div className="tg__event-time">
-                            {formatTime(ev.startD)}–{formatTime(ev.endD)}
-                            {ev.location ? ` · ${ev.location}` : ""}
+                            {formatTime(ev.startD)}&ndash;{formatTime(ev.endD)}
                           </div>
                         )}
-                        {height >= 56 && countdown && (
+                        {lines >= 3 && countdown && (
                           <span className="event__countdown">{countdown}</span>
                         )}
+                        {lines >= (countdown ? 4 : 3) && ev.location && (
+                          <div className="tg__event-time">{ev.location}</div>
+                        )}
+                        {isConflict && lines >= 5 && <span className="tg__clash">Clash</span>}
                         <button
                           className={`event__bell${ev.countdown ? " event__bell--on" : ""}`}
+                          type="button"
                           onClick={(e) => toggleCountdown(e, ev.id)}
-                          title={ev.countdown ? "Remove countdown" : "Add countdown"}
-                        >🔔</button>
+                          aria-pressed={Boolean(ev.countdown)}
+                          aria-label={ev.countdown ? `Stop counting down to ${ev.title}` : `Count down to ${ev.title}`}
+                          title={ev.countdown ? "Stop countdown" : "Count down to this"}
+                        ><ClockGlyph /></button>
                       </div>
                     );
                   })}
@@ -472,4 +398,4 @@ export default function WeeklyCalendarGrid({ view, onToggleView, events, setEven
       </section>
     </div>
   );
-}
+}

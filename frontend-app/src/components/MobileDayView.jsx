@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
+import { RepeatGlyph, ClockGlyph } from "./Glyphs";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const PX_PER_HOUR = 64;
@@ -47,7 +48,7 @@ function layoutEvents(evs) {
 }
 
 function formatTime(d) {
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
 export default function MobileDayView({
@@ -135,7 +136,7 @@ export default function MobileDayView({
   return (
     <div className="mdv">
       <div className="mdv__strip">
-        <button className="mdv__arrow" type="button" onClick={() => goToDay(-1)} aria-label="Previous day">‹</button>
+        <button className="mdv__arrow" type="button" onClick={() => goToDay(-1)} aria-label="Previous day">&lsaquo;</button>
         <div className="mdv__pills">
           {pillDates.map((d) => {
             const active = isSameDay(d, selectedDay);
@@ -147,13 +148,14 @@ export default function MobileDayView({
                 type="button"
                 onClick={() => onSelectDay(d)}
               >
-                <span className="mdv__pill-dow">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
+                <span className="mdv__pill-dow">{d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
                 <span className="mdv__pill-date">{d.getDate()}</span>
+                {today && <span className="sr-only">(today)</span>}
               </button>
             );
           })}
         </div>
-        <button className="mdv__arrow" type="button" onClick={() => goToDay(1)} aria-label="Next day">›</button>
+        <button className="mdv__arrow" type="button" onClick={() => goToDay(1)} aria-label="Next day">&rsaquo;</button>
       </div>
 
       <div
@@ -209,22 +211,25 @@ export default function MobileDayView({
                   role="button"
                   tabIndex={0}
                   onClick={(e) => { e.stopPropagation(); onOpenEdit(ev); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onOpenEdit(ev); }}
                 >
                   <div className="tg__event-title">
-                    {isConflict && <span className="event__conflict-icon">⚠️</span>}
-                    {ev.recurringId && <span className="event__recur-icon">🔁</span>}
-                    {ev.title}
+                    {ev.recurringId && <RepeatGlyph />}
+                    <span className="tg__event-name">{ev.title}</span>
                   </div>
                   {height >= 36 && (
                     <div className="tg__event-time">
-                      {formatTime(ev.startD)}–{formatTime(ev.endD)}
-                      {ev.location ? ` · ${ev.location}` : ""}
+                      {formatTime(ev.startD)}&ndash;{formatTime(ev.endD)}{ev.location ? `, ${ev.location}` : ""}
                     </div>
                   )}
+                  {isConflict && height >= 60 && <span className="tg__clash">Clash</span>}
                   <button
                     className={`event__bell${ev.countdown ? " event__bell--on" : ""}`}
+                    type="button"
                     onClick={(e) => onToggleCountdown(e, ev.id)}
-                  >🔔</button>
+                    aria-pressed={Boolean(ev.countdown)}
+                    aria-label={ev.countdown ? `Stop counting down to ${ev.title}` : `Count down to ${ev.title}`}
+                  ><ClockGlyph size={14} /></button>
                 </div>
               );
             })}
@@ -233,4 +238,4 @@ export default function MobileDayView({
       </div>
     </div>
   );
-}
+}

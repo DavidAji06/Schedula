@@ -1,114 +1,129 @@
 import "../styles/pages/landing.css";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { FlapText } from "../components/SplitFlap.jsx";
+
+// Demo rows for the hero board. Static on purpose: this is what a Tuesday looks like.
+const DEPARTURES = [
+  { time: "10:00", title: "COMP22111 Lecture", where: "Kilburn LT1", due: "12 min", category: "lecture" },
+  { time: "13:00", title: "Databases lab", where: "Tootill 1", due: "3 hr", category: "lecture" },
+  { time: "17:30", title: "Football training", where: "The Firs", due: "7 hr", category: "society" },
+  { time: "19:00", title: "Dinner with Sam", where: "Fallowfield", due: "9 hr", category: "personal" },
+  { time: "23:59", title: "AI coursework due", where: "Blackboard", due: "13 hr", category: "assignment" },
+];
+
+const FEATURES = [
+  {
+    title: "Add it how you\u2019d say it",
+    body: "Type \u201cgym Tuesdays and Thursdays at 6pm\u201d and Schedula fills in the event for you.",
+  },
+  {
+    title: "Set lectures once",
+    body: "Weekly events repeat for the whole term. Change one session or the whole series.",
+  },
+  {
+    title: "See clashes early",
+    body: "Overlapping events are hatched on the grid, so a double booking is hard to miss.",
+  },
+  {
+    title: "Count down to what matters",
+    body: "Turn on a countdown for an exam or a deadline and it ticks down on the event itself.",
+  },
+  {
+    title: "Tasks beside your week",
+    body: "Keep a to-do list with priorities and due dates in a drawer next to the calendar.",
+  },
+  {
+    title: "Week, month or phone",
+    body: "Plan in a week grid, zoom out to the month, or swipe between days on your phone.",
+  },
+];
 
 export default function Landing() {
   const navigate = useNavigate();
 
-  function goToApp() {
-    navigate("/app");
-  }
-
   return (
     <div className="landing">
+      <header className="ln__nav">
+        <Link to="/" className="wordmark">Schedula</Link>
+        <nav className="ln__nav-links" aria-label="Main">
+          <a href="#features">What it does</a>
+          <Link to="/auth">Sign in</Link>
+          <button className="btn btn--primary" type="button" onClick={() => navigate("/app")}>
+            Start planning
+          </button>
+        </nav>
+      </header>
 
-      {/* ── Nav ── */}
-      <nav className="ln__nav">
-        <span className="ln__logo">Schedul<em>a</em></span>
-        <div className="ln__nav-links">
-          <a href="#features">Features</a>
-          <a href="/auth" className="ln__nav-signin" onClick={(e) => { e.preventDefault(); navigate("/auth"); }}>Sign in</a>
-          <button className="ln__btn-primary" onClick={goToApp}>Start without saving</button>
-        </div>
-      </nav>
-
-      {/* ── Hero ── */}
-      <section className="ln__hero">
-        <div className="ln__hero-content">
-          <p className="ln__eyebrow">Built for students</p>
-          <h1 className="ln__headline">
-            Your timetable,<br /><em>the way it should be.</em>
-          </h1>
-          <p className="ln__sub">
-            Schedule lectures, track deadlines, manage your week — all in one clean, focused place.
-          </p>
-          <div className="ln__hero-actions">
-            <button className="ln__btn-primary ln__btn-primary--lg" onClick={() => navigate("/auth")}>
-              Sign in to save your timetable
-            </button>
-            <a href="#features" className="ln__btn-ghost">See features →</a>
-          </div>
-        </div>
-
-        {/* Minimal calendar illustration */}
-        <div className="ln__hero-visual" aria-hidden="true">
-          <div className="ln__cal">
-            <div className="ln__cal-header">
-              {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d, i) => (
-                <div key={d} className={`ln__cal-day${i === 2 ? " ln__cal-day--today" : ""}`}>
-                  <span className="ln__cal-dow">{d}</span>
-                  <span className="ln__cal-date">{23 + i}</span>
-                </div>
-              ))}
-            </div>
-            <div className="ln__cal-body">
-              {Array.from({ length: 9 }, (_, i) => (
-                <div key={i} className="ln__cal-hline" style={{ top: i * 56 }} />
-              ))}
-              <div className="ln__cal-col" style={{ gridColumn: 1 }}>
-                <div className="ln__ev ln__ev--lecture" style={{ top: 28, height: 56 }}>COMP101</div>
-                <div className="ln__ev ln__ev--personal" style={{ top: 168, height: 56 }}>Study</div>
+      <main>
+        <section className="ln__hero">
+          <div className="ln__intro">
+            <h1 className="ln__headline">Know what&rsquo;s next.</h1>
+            <div className="ln__intro-side">
+              <p className="ln__sub">
+                Schedula is a timetable for university life. Lectures, labs, deadlines and
+                the rest of your week, on one board that tells you what&rsquo;s coming.
+              </p>
+              <div className="ln__actions">
+                <button className="btn btn--primary ln__cta" type="button" onClick={() => navigate("/app")}>
+                  Start planning
+                </button>
+                <Link to="/auth" className="ln__link">Sign in to save across devices</Link>
               </div>
-              <div className="ln__cal-col" style={{ gridColumn: 2 }}>
-                <div className="ln__ev ln__ev--assignment" style={{ top: 84, height: 84 }}>Essay due</div>
-              </div>
-              <div className="ln__cal-col" style={{ gridColumn: 3 }}>
-                <div className="ln__ev ln__ev--lecture" style={{ top: 0, height: 56 }}>Lecture</div>
-                <div className="ln__ev ln__ev--society" style={{ top: 196, height: 56 }}>Society</div>
-              </div>
-              <div className="ln__cal-col" style={{ gridColumn: 4 }}>
-                <div className="ln__ev ln__ev--lecture" style={{ top: 56, height: 112 }}>Lab</div>
-              </div>
-              <div className="ln__cal-col" style={{ gridColumn: 5 }}>
-                <div className="ln__ev ln__ev--personal" style={{ top: 28, height: 56 }}>Gym</div>
-                <div className="ln__ev ln__ev--assignment" style={{ top: 140, height: 70 }}>Coursework</div>
-              </div>
-              <div className="ln__now" />
+              <p className="ln__note">No account needed to try it. Your plans stay in this browser until you sign in.</p>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* ── Features ── */}
-      <section className="ln__features" id="features">
-        <p className="ln__section-label">Features</p>
-        <div className="ln__feat-grid">
-          {[
-            { icon: "⏱", title: "Time-grid view", body: "Events placed by actual start time and sized by duration." },
-            { icon: "🔁", title: "Recurring events", body: "Set a weekly lecture once. It repeats for the whole semester. Edit one or the whole series." },
-            { icon: "⚡", title: "Conflict detection", body: "Overlapping events are flagged instantly. No more accidentally double-booking yourself." },
-            { icon: "✅", title: "Integrated to-do list", body: "A slide-out task panel with priorities and due dates — right beside your calendar." },
-            { icon: "🗓️", title: "Weekly & monthly views", body: "Switch between a detailed weekly time-grid and a monthly overview." },
-            { icon: "🎨", title: "Colour-coded categories", body: "Lectures, assignments, societies, personal. Each category with its own colour." },
-          ].map((f) => (
-            <div className="ln__feat-card" key={f.title}>
-              <span className="ln__feat-icon">{f.icon}</span>
-              <h3 className="ln__feat-title">{f.title}</h3>
-              <p className="ln__feat-body">{f.body}</p>
+          <div className="ln__board" role="table" aria-label="Example: today's timetable">
+            <div className="ln__board-top" role="row">
+              <span role="columnheader">Time</span>
+              <span role="columnheader">Event</span>
+              <span role="columnheader" className="ln__col-where">Where</span>
+              <span role="columnheader" className="ln__col-due">Starts in</span>
             </div>
-          ))}
-        </div>
-      </section>
+            {DEPARTURES.map((row, i) => (
+              <div className="ln__board-row" role="row" key={row.title}>
+                <span role="cell" className="ln__board-time">
+                  <span className={`swatch swatch--${row.category}`} />
+                  <FlapText text={row.time} length={5} delay={i * 120} />
+                </span>
+                <span role="cell"><FlapText text={row.title} length={18} delay={i * 120 + 60} /></span>
+                <span role="cell" className="ln__col-where"><FlapText text={row.where} length={11} delay={i * 120 + 120} /></span>
+                <span role="cell" className="ln__col-due">
+                  <FlapText text={row.due} length={6} delay={i * 120 + 180} tone={i === 0 ? "signal" : undefined} />
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* Footer  */}
+        <section className="ln__features" id="features" aria-labelledby="features-title">
+          <h2 className="ln__h2" id="features-title">What it does</h2>
+          <dl className="ln__list">
+            {FEATURES.map((f) => (
+              <div className="ln__item" key={f.title}>
+                <dt className="ln__item-title">{f.title}</dt>
+                <dd className="ln__item-body">{f.body}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="ln__close">
+          <p className="ln__close-line">Put this week&rsquo;s lectures in once. The rest of term fills itself.</p>
+          <button className="btn btn--primary ln__cta" type="button" onClick={() => navigate("/app")}>
+            Start planning
+          </button>
+        </section>
+      </main>
+
       <footer className="ln__footer">
-        <span className="ln__logo">Schedul<em>a</em></span>
+        <span className="wordmark">Schedula</span>
         <div className="ln__footer-links">
           <a href="https://www.linkedin.com/in/david-ajidagba/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
           <a href="https://github.com/DavidAji06" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
-        <span className="ln__footer-copy">© 2026 Schedula</span>
+        <span className="ln__footer-copy">&copy; 2026 Schedula</span>
       </footer>
-
     </div>
   );
 }
